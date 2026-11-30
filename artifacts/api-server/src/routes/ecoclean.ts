@@ -19,6 +19,7 @@ import {
   sendBackupServiceCompletedNotification,
   sendOrderReceipt,
 } from "../lib/order-receipt";
+import { calculateOrderDiscount, recalculateOrderDiscount } from "../lib/order-pricing";
 import {
   auditEvents,
   notificationSettings,
@@ -646,26 +647,12 @@ router.post("/orders", async (req, res) => {
   const subtotal = input.priceOverride ?? catalogSubtotal;
   const requestedDiscountType = input.discountType ?? null;
   const requestedDiscountValue = input.discountValue ?? null;
-  if ((requestedDiscountType === null) !== (requestedDiscountValue === null)) {
-    res.status(400).json({ error: "Selecciona el tipo y el valor del descuento" });
+  const pricing = calculateOrderDiscount(subtotal, requestedDiscountType, requestedDiscountValue);
+  if (!pricing.ok) {
+    res.status(400).json({ error: pricing.error });
     return;
   }
-  if (requestedDiscountType === "PORCENTAJE" && (requestedDiscountValue! < 0 || requestedDiscountValue! > 100)) {
-    res.status(400).json({ error: "El descuento porcentual debe estar entre 0 y 100" });
-    return;
-  }
-  if (requestedDiscountType === "MONTO" && requestedDiscountValue! > subtotal) {
-    res.status(400).json({ error: "El descuento no puede superar el subtotal" });
-    return;
-  }
-  const discountAmount = requestedDiscountType === "PORCENTAJE"
-    ? Math.round(subtotal * requestedDiscountValue! / 100)
-    : requestedDiscountType === "MONTO"
-      ? requestedDiscountValue!
-      : 0;
-  const discountType = discountAmount > 0 ? requestedDiscountType : null;
-  const discountValue = discountAmount > 0 ? requestedDiscountValue : null;
-  const price = subtotal - discountAmount;
+  const { discountAmount, discountType, discountValue, total: price } = pricing;
   const [created] = await db
     .insert(orders)
     .values({
@@ -787,15 +774,21 @@ router.patch("/orders/:id", async (req, res) => {
   const emailProvided = input.customerEmail !== undefined;
   const nextEmail = emailProvided ? input.customerEmail?.trim() || null : existing.customerEmail;
   const emailChanged = emailProvided && nextEmail !== existing.customerEmail;
+  const previousSubtotal = existing.subtotal ?? existing.price;
   const basePrice = input.priceOverride !== undefined && input.priceOverride !== null
     ? input.priceOverride
-    : existing.subtotal ?? existing.price;
+    : previousSubtotal;
   const priceChanged = input.priceOverride !== undefined && input.priceOverride !== null;
-  const discountAmount = existing.discountType === "PORCENTAJE" && existing.discountValue !== null
-    ? Math.round(basePrice * existing.discountValue / 100)
-    : existing.discountType === "MONTO" && existing.discountValue !== null
-      ? Math.min(existing.discountValue, basePrice)
-      : 0;
+  const existingDiscountType = existing.discountType === "PORCENTAJE" || existing.discountType === "MONTO"
+    ? existing.discountType
+    : null;
+  const existingDiscountValue = existingDiscountType ? existing.discountValue : null;
+  const pricing = recalculateOrderDiscount(basePrice, existingDiscountType, existingDiscountValue);
+  if (!pricing.ok) {
+    res.status(409).json({ error: "No se pudo recalcular el descuento guardado para esta orden" });
+    return;
+  }
+  const { discountAmount, discountType, discountValue, total: updatedPrice } = pricing;
   const [updated] = await db
     .update(orders)
     .set({
@@ -805,19 +798,21 @@ router.patch("/orders/:id", async (req, res) => {
       ...(emailChanged ? { receiptEmailStatus: "NO_ENVIADO", receiptSentAt: null } : {}),
       ...(priceChanged ? {
         subtotal: basePrice,
+        discountType,
+        discountValue,
         discountAmount,
-        price: basePrice - discountAmount,
+        price: updatedPrice,
       } : {}),
       lastActionBy: actor,
       updatedAt: new Date(),
     })
     .where(eq(orders.id, id))
     .returning();
-  if (priceChanged && input.priceOverride !== existing.subtotal) {
+  if (priceChanged && basePrice !== previousSubtotal) {
     await addAudit(
       actor,
       "CAMBIO_DE_PRECIO",
-      `Precio de la orden ${orderNumber(id)} actualizado`,
+      `Orden ${orderNumber(id)}: subtotal $${previousSubtotal.toLocaleString("es-CL")} → $${basePrice.toLocaleString("es-CL")}; descuento $${existing.discountAmount.toLocaleString("es-CL")} → $${discountAmount.toLocaleString("es-CL")}; total $${existing.price.toLocaleString("es-CL")} → $${updatedPrice.toLocaleString("es-CL")}`,
       id,
       "WARNING",
     );

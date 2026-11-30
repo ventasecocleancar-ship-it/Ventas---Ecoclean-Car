@@ -357,11 +357,24 @@ function NewOrderPage() {
     .map(id => activeServices.find(service => service.id === id))
     .filter((service): service is Service => Boolean(service));
   const subtotal = selectedServices.reduce((sum, service) => sum + servicePrice(service, vehicleSize), 0);
+  const overrideSubtotal = form.priceOverride.trim() ? Number(form.priceOverride) : null;
+  const pricingSubtotal = overrideSubtotal !== null && Number.isFinite(overrideSubtotal)
+    ? overrideSubtotal
+    : subtotal;
   const discountInput = Number(discountValue) || 0;
   const estimatedDiscount = discountType === DiscountType.PORCENTAJE
-    ? Math.min(subtotal, Math.round(subtotal * Math.min(discountInput, 100) / 100))
-    : discountType === DiscountType.MONTO ? Math.min(subtotal, discountInput) : 0;
-  const total = Math.max(0, (form.priceOverride ? Number(form.priceOverride) : subtotal) - estimatedDiscount);
+    ? Math.round(pricingSubtotal * discountInput / 100)
+    : discountType === DiscountType.MONTO ? discountInput : 0;
+  const total = Math.max(0, pricingSubtotal - estimatedDiscount);
+  const discountInputError = discountType && discountValue.trim()
+    ? !Number.isSafeInteger(discountInput) || discountInput < 1
+      ? 'Ingresa un valor entero mayor que cero.'
+      : discountType === DiscountType.PORCENTAJE && discountInput > 100
+        ? 'El descuento porcentual no puede superar el 100 %.'
+        : discountType === DiscountType.MONTO && discountInput > pricingSubtotal
+          ? 'El descuento no puede superar el subtotal acordado.'
+          : ''
+    : '';
   const toggleService = (id: number) => {
     setSelectedServiceIds(current => current.includes(id) ? current.filter(serviceId => serviceId !== id) : [...current, id]);
     setError('');
@@ -372,10 +385,14 @@ function NewOrderPage() {
       setError('Completa los datos del cliente y selecciona al menos un servicio.');
       return;
     }
-    if (discountType && (!Number.isInteger(discountInput) || discountInput < 1 || (discountType === DiscountType.PORCENTAJE && discountInput > 100))) {
+    if (form.priceOverride.trim() && (!Number.isSafeInteger(overrideSubtotal) || (overrideSubtotal ?? -1) < 0)) {
+      setError('El total acordado debe ser un monto entero igual o mayor que cero.');
+      return;
+    }
+    if (discountType && (!Number.isSafeInteger(discountInput) || discountInput < 1 || (discountType === DiscountType.PORCENTAJE && discountInput > 100) || (discountType === DiscountType.MONTO && discountInput > pricingSubtotal))) {
       setError(discountType === DiscountType.PORCENTAJE
         ? 'Ingresa un porcentaje entero entre 1 y 100.'
-        : 'Ingresa un descuento entero en pesos mayor que cero.');
+        : 'Ingresa un descuento entero en pesos válido, no mayor que el subtotal.');
       return;
     }
     setError('');
@@ -387,9 +404,9 @@ function NewOrderPage() {
         customerEmail: form.email.trim() || null,
         serviceIds: selectedServices.map(service => service.id),
         vehicleSize,
-        priceOverride: form.priceOverride ? Number(form.priceOverride) : null,
-         discountType: discountType || null,
-         discountValue: discountType ? discountInput : null,
+        priceOverride: overrideSubtotal,
+        discountType: discountType || null,
+        discountValue: discountType ? discountInput : null,
       },
     }, {
       onSuccess: (order) => {
@@ -461,17 +478,17 @@ function NewOrderPage() {
             <div className="mt-3 flex items-center justify-between border-t border-[#c9ddd0] pt-3"><span className="text-xs font-bold text-[#355d50]">Subtotal</span><strong data-testid="text-order-service-subtotal" className="text-sm font-bold text-[#285c4d]">{money(subtotal)}</strong></div>
           </div>
           <div className="rounded-xl border border-[#e1e5dc] bg-[#f4f5ec] p-4">
-            <div className="mb-3"><p className="text-xs font-bold text-[#355d50]">Descuento</p><p className="mt-1 text-[10px] leading-4 text-[#789087]">El total definitivo y el descuento aplicado los calcula el sistema al registrar.</p></div>
+            <div className="mb-3"><p className="text-xs font-bold text-[#355d50]">Descuento</p><p className="mt-1 text-[10px] leading-4 text-[#789087]">Se aplica sobre {form.priceOverride ? 'el total acordado' : 'la suma de los servicios'} y el servidor valida el resultado al registrar.</p></div>
             <div className="grid grid-cols-[1fr_1.15fr] gap-2">
               <select aria-label="Tipo de descuento" data-testid="select-order-discount-type" value={discountType} onChange={event => { setDiscountType(event.target.value as typeof discountType); if (!event.target.value) setDiscountValue(''); }} className="h-10 rounded-md border border-[#d7ded5] bg-[#fbf8ef] px-3 text-xs font-semibold text-[#355d50]">
                 <option value="">Sin descuento</option><option value={DiscountType.PORCENTAJE}>Porcentaje</option><option value={DiscountType.MONTO}>Monto en CLP</option>
               </select>
-              <Input data-testid="input-order-discount-value" aria-label={discountType === DiscountType.PORCENTAJE ? 'Porcentaje de descuento' : 'Monto de descuento en pesos'} type="number" min="1" max={discountType === DiscountType.PORCENTAJE ? 100 : undefined} step="1" disabled={!discountType} value={discountValue} onChange={event => setDiscountValue(event.target.value.replace(/[^\d]/g, ''))} placeholder={discountType === DiscountType.PORCENTAJE ? 'Ej. 10 %' : 'Monto CLP'} className="h-10 bg-[#fbf8ef]" />
+              <Input data-testid="input-order-discount-value" aria-label={discountType === DiscountType.PORCENTAJE ? 'Porcentaje de descuento' : 'Monto de descuento en pesos'} type="number" min="1" max={discountType === DiscountType.PORCENTAJE ? 100 : Math.max(0, Math.floor(pricingSubtotal))} step="1" disabled={!discountType} value={discountValue} onChange={event => setDiscountValue(event.target.value.replace(/[^\d]/g, ''))} placeholder={discountType === DiscountType.PORCENTAJE ? 'Ej. 10 %' : 'Monto CLP'} className="h-10 bg-[#fbf8ef]" />
             </div>
-            {discountType && <p className="mt-2 text-[10px] text-[#668279]">Descuento estimado: <strong data-testid="text-order-discount-preview" className="text-[#285c4d]">{money(estimatedDiscount)}</strong>{discountType === DiscountType.PORCENTAJE ? ` · ${Math.min(discountInput, 100)} %` : ''}</p>}
+            {discountType && <div className="mt-2 text-[10px]"><p className={discountInputError ? 'font-semibold text-[#a64a30]' : 'text-[#668279]'}>{discountInputError || <>Descuento estimado: <strong data-testid="text-order-discount-preview" className="text-[#285c4d]">{money(estimatedDiscount)}</strong>{discountType === DiscountType.PORCENTAJE ? ` · ${discountInput} %` : ''}</>}</p></div>}
           </div>
-          <div><Label htmlFor="priceOverride">Total acordado <span className="font-normal text-[#8aa097]">(opcional)</span></Label><Input id="priceOverride" data-testid="input-order-price" type="number" min="0" value={form.priceOverride} onChange={e => update('priceOverride', e.target.value)} placeholder={String(subtotal)} className="mt-2 h-11 bg-[#fbf8ef]" /></div>
-          <div className="flex items-end justify-between rounded-xl bg-[#173a32] px-4 py-3 text-[#fbf5e8]"><span className="text-xs font-semibold text-[#d5e5dc]">{form.priceOverride ? 'Total acordado · estimado' : 'Total estimado'}</span><strong data-testid="text-order-service-total" className="display-font text-2xl">{money(total)}</strong></div>
+          <div><Label htmlFor="priceOverride">Base acordada antes del descuento <span className="font-normal text-[#8aa097]">(opcional)</span></Label><Input id="priceOverride" data-testid="input-order-price" type="number" min="0" step="1" value={form.priceOverride} onChange={e => update('priceOverride', e.target.value)} placeholder={String(subtotal)} className="mt-2 h-11 bg-[#fbf8ef]" /></div>
+          <div className="flex items-end justify-between rounded-xl bg-[#173a32] px-4 py-3 text-[#fbf5e8]"><span className="text-xs font-semibold text-[#d5e5dc]">Total final estimado</span><strong data-testid="text-order-service-total" className="display-font text-2xl">{money(total)}</strong></div>
           {error && <p data-testid="status-order-error" className="rounded-lg bg-[#f9e3d9] px-3 py-2 text-xs font-semibold text-[#a64a30]">{error}</p>}
           <Button type="submit" data-testid="button-create-order" disabled={create.isPending || servicesQuery.isLoading} className="h-11 w-full rounded-xl bg-[#1e6b58] font-bold text-[#fbf5e8] hover:bg-[#285c4d]">{create.isPending ? 'Guardando…' : 'Registrar ingreso'} <ArrowRight size={16} /></Button>
           <p className="text-center text-[10px] leading-4 text-[#8aa097]">Al registrar, se crea el ticket con los servicios seleccionados y el total calculado.</p>
