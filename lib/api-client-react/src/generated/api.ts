@@ -22,6 +22,8 @@ import type {
 import type {
   AuditEvent,
   BootstrapStatus,
+  CurrentUser,
+  CustomerOrderStatus,
   Dashboard,
   GetOrdersParams,
   HealthStatus,
@@ -35,8 +37,11 @@ import type {
   Service,
   ServiceInput,
   ServiceUpdate,
+  TrackingLink,
   UserAccount,
-  UserInput
+  UserInput,
+  WorkerOrder,
+  WorkerStartInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -209,6 +214,400 @@ export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetDashboardQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetCurrentUserUrl = () => {
+
+
+
+
+  return `/api/me`
+}
+
+/**
+ * @summary Get current EcoClean role
+ */
+export const getCurrentUser = async ( options?: Parameters<typeof customFetch>[1]): Promise<CurrentUser> => {
+
+  return customFetch<CurrentUser>(getGetCurrentUserUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCurrentUserQueryKey = () => {
+    return [
+    `/api/me`
+    ] as const;
+    }
+
+
+export const getGetCurrentUserQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCurrentUserQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCurrentUser>>> = ({ signal }) => getCurrentUser({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCurrentUserQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>
+export type GetCurrentUserQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get current EcoClean role
+ */
+
+export function useGetCurrentUser<TData = Awaited<ReturnType<typeof getCurrentUser>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCurrentUser>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCurrentUserQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetWorkerOrdersUrl = () => {
+
+
+
+
+  return `/api/worker/orders`
+}
+
+/**
+ * @summary List orders for the worker tablet
+ */
+export const getWorkerOrders = async ( options?: Parameters<typeof customFetch>[1]): Promise<WorkerOrder[]> => {
+
+  return customFetch<WorkerOrder[]>(getGetWorkerOrdersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkerOrdersQueryKey = () => {
+    return [
+    `/api/worker/orders`
+    ] as const;
+    }
+
+
+export const getGetWorkerOrdersQueryOptions = <TData = Awaited<ReturnType<typeof getWorkerOrders>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkerOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkerOrdersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkerOrders>>> = ({ signal }) => getWorkerOrders({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkerOrders>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWorkerOrdersQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkerOrders>>>
+export type GetWorkerOrdersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List orders for the worker tablet
+ */
+
+export function useGetWorkerOrders<TData = Awaited<ReturnType<typeof getWorkerOrders>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkerOrders>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWorkerOrdersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getStartWorkerServiceUrl = (id: number,) => {
+
+
+
+
+  return `/api/worker/orders/${id}/start`
+}
+
+/**
+ * @summary Start an order service once
+ */
+export const startWorkerService = async (id: number,
+    workerStartInput: WorkerStartInput, options?: Parameters<typeof customFetch>[1]): Promise<WorkerOrder> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<WorkerOrder>(getStartWorkerServiceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workerStartInput)
+  }
+);}
+
+
+
+
+
+export const getStartWorkerServiceMutationKey = () => ['startWorkerService'] as const;
+
+export const getStartWorkerServiceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startWorkerService>>, TError,StartWorkerServiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startWorkerService>>, TError,StartWorkerServiceMutationVariables, TContext> => {
+
+const mutationKey = getStartWorkerServiceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startWorkerService>>, StartWorkerServiceMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  startWorkerService(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartWorkerServiceMutationResult = NonNullable<Awaited<ReturnType<typeof startWorkerService>>>
+    export type StartWorkerServiceMutationBody = BodyType<WorkerStartInput>
+    export type StartWorkerServiceMutationError = ErrorType<void>
+    export type StartWorkerServiceMutationVariables = {id: number;data: BodyType<WorkerStartInput>}
+
+    /**
+ * @summary Start an order service once
+ */
+export const useStartWorkerService = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startWorkerService>>, TError,StartWorkerServiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof startWorkerService>>,
+        TError,
+        StartWorkerServiceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartWorkerServiceMutationOptions(options));
+    }
+
+export const getFinishWorkerServiceUrl = (id: number,) => {
+
+
+
+
+  return `/api/worker/orders/${id}/finish`
+}
+
+/**
+ * @summary Finish a running order service
+ */
+export const finishWorkerService = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<WorkerOrder> => {
+
+  return customFetch<WorkerOrder>(getFinishWorkerServiceUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getFinishWorkerServiceMutationKey = () => ['finishWorkerService'] as const;
+
+export const getFinishWorkerServiceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishWorkerService>>, TError,FinishWorkerServiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof finishWorkerService>>, TError,FinishWorkerServiceMutationVariables, TContext> => {
+
+const mutationKey = getFinishWorkerServiceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof finishWorkerService>>, FinishWorkerServiceMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  finishWorkerService(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FinishWorkerServiceMutationResult = NonNullable<Awaited<ReturnType<typeof finishWorkerService>>>
+
+    export type FinishWorkerServiceMutationError = ErrorType<void>
+    export type FinishWorkerServiceMutationVariables = {id: number}
+
+    /**
+ * @summary Finish a running order service
+ */
+export const useFinishWorkerService = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof finishWorkerService>>, TError,FinishWorkerServiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof finishWorkerService>>,
+        TError,
+        FinishWorkerServiceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getFinishWorkerServiceMutationOptions(options));
+    }
+
+export const getGetCustomerOrderStatusUrl = (token: string,) => {
+
+
+
+
+  return `/api/customer-status/${token}`
+}
+
+/**
+ * @summary Get privacy-safe public service progress
+ */
+export const getCustomerOrderStatus = async (token: string, options?: Parameters<typeof customFetch>[1]): Promise<CustomerOrderStatus> => {
+
+  return customFetch<CustomerOrderStatus>(getGetCustomerOrderStatusUrl(token),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCustomerOrderStatusQueryKey = (token: string,) => {
+    return [
+    `/api/customer-status/${token}`
+    ] as const;
+    }
+
+
+export const getGetCustomerOrderStatusQueryOptions = <TData = Awaited<ReturnType<typeof getCustomerOrderStatus>>, TError = ErrorType<void>>(token: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerOrderStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCustomerOrderStatusQueryKey(token);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCustomerOrderStatus>>> = ({ signal }) => getCustomerOrderStatus(token, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: token !== null && token !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCustomerOrderStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCustomerOrderStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getCustomerOrderStatus>>>
+export type GetCustomerOrderStatusQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get privacy-safe public service progress
+ */
+
+export function useGetCustomerOrderStatus<TData = Awaited<ReturnType<typeof getCustomerOrderStatus>>, TError = ErrorType<void>>(
+ token: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerOrderStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCustomerOrderStatusQueryOptions(token,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -1113,6 +1512,80 @@ export const useSendOrderReceipt = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getSendOrderReceiptMutationOptions(options));
+    }
+
+export const getCreateOrderTrackingLinkUrl = (id: number,) => {
+
+
+
+
+  return `/api/orders/${id}/tracking-link`
+}
+
+/**
+ * @summary Create a customer progress link
+ */
+export const createOrderTrackingLink = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<TrackingLink> => {
+
+  return customFetch<TrackingLink>(getCreateOrderTrackingLinkUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateOrderTrackingLinkMutationKey = () => ['createOrderTrackingLink'] as const;
+
+export const getCreateOrderTrackingLinkMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrderTrackingLink>>, TError,CreateOrderTrackingLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOrderTrackingLink>>, TError,CreateOrderTrackingLinkMutationVariables, TContext> => {
+
+const mutationKey = getCreateOrderTrackingLinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOrderTrackingLink>>, CreateOrderTrackingLinkMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  createOrderTrackingLink(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOrderTrackingLinkMutationResult = NonNullable<Awaited<ReturnType<typeof createOrderTrackingLink>>>
+
+    export type CreateOrderTrackingLinkMutationError = ErrorType<unknown>
+    export type CreateOrderTrackingLinkMutationVariables = {id: number}
+
+    /**
+ * @summary Create a customer progress link
+ */
+export const useCreateOrderTrackingLink = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrderTrackingLink>>, TError,CreateOrderTrackingLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createOrderTrackingLink>>,
+        TError,
+        CreateOrderTrackingLinkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateOrderTrackingLinkMutationOptions(options));
     }
 
 export const getSendBackupNotificationUrl = (id: number,) => {

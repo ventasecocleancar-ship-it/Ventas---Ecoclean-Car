@@ -20,6 +20,10 @@ export const HealthCheckResponse = zod.object({
 /**
  * @summary Get operating dashboard
  */
+export const getDashboardResponseRecentOrdersItemEstimatedMinutesMax = 1440;
+
+export const getDashboardResponseRecentOrdersItemActualDurationMinutesMin = 0;
+
 export const getDashboardResponseRecentOrdersItemSubtotalMin = 0;
 
 export const getDashboardResponseRecentOrdersItemDiscountValueMin = 0;
@@ -54,6 +58,14 @@ export const GetDashboardResponse = zod.object({
   "receiptSentAt": zod.coerce.date().nullable(),
   "serviceId": zod.number().int(),
   "serviceName": zod.string(),
+  "estimatedMinutes": zod.number().int().min(1).max(getDashboardResponseRecentOrdersItemEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(getDashboardResponseRecentOrdersItemActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
   "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
   "subtotal": zod.number().int().min(getDashboardResponseRecentOrdersItemSubtotalMin),
   "discountType": zod.union([zod.literal('PORCENTAJE'),zod.literal('MONTO'),zod.literal(null)]).nullable(),
@@ -83,6 +95,148 @@ export const GetDashboardResponse = zod.object({
 
 
 /**
+ * @summary Get current EcoClean role
+ */
+export const GetCurrentUserResponse = zod.object({
+  "id": zod.string(),
+  "displayName": zod.string(),
+  "role": zod.enum(['ADMIN', 'SUPERVISOR', 'CAJERO', 'OPERADOR'])
+})
+
+
+/**
+ * @summary List orders for the worker tablet
+ */
+export const getWorkerOrdersResponseEstimatedMinutesMax = 1440;
+
+export const getWorkerOrdersResponseActualDurationMinutesMin = 0;
+
+
+
+export const GetWorkerOrdersResponseItem = zod.object({
+  "id": zod.number().int(),
+  "number": zod.string(),
+  "plate": zod.string(),
+  "customer": zod.string(),
+  "serviceName": zod.string(),
+  "status": zod.enum(['INGRESADO', 'EN_SERVICIO', 'LISTO', 'PENDIENTE_DE_PAGO', 'PAGADO', 'ENTREGADO', 'ANULADO']),
+  "estimatedMinutes": zod.number().int().min(1).max(getWorkerOrdersResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(getWorkerOrdersResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const GetWorkerOrdersResponse = zod.array(GetWorkerOrdersResponseItem)
+
+
+/**
+ * @summary Start an order service once
+ */
+export const StartWorkerServiceParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const startWorkerServiceBodyPartnerNameMax = 120;
+
+
+
+export const StartWorkerServiceBody = zod.object({
+  "workerCount": zod.union([zod.literal(1),zod.literal(2)]),
+  "partnerName": zod.string().max(startWorkerServiceBodyPartnerNameMax).nullable()
+})
+
+export const startWorkerServiceResponseEstimatedMinutesMax = 1440;
+
+export const startWorkerServiceResponseActualDurationMinutesMin = 0;
+
+
+
+export const StartWorkerServiceResponse = zod.object({
+  "id": zod.number().int(),
+  "number": zod.string(),
+  "plate": zod.string(),
+  "customer": zod.string(),
+  "serviceName": zod.string(),
+  "status": zod.enum(['INGRESADO', 'EN_SERVICIO', 'LISTO', 'PENDIENTE_DE_PAGO', 'PAGADO', 'ENTREGADO', 'ANULADO']),
+  "estimatedMinutes": zod.number().int().min(1).max(startWorkerServiceResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(startWorkerServiceResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Finish a running order service
+ */
+export const FinishWorkerServiceParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const finishWorkerServiceResponseEstimatedMinutesMax = 1440;
+
+export const finishWorkerServiceResponseActualDurationMinutesMin = 0;
+
+
+
+export const FinishWorkerServiceResponse = zod.object({
+  "id": zod.number().int(),
+  "number": zod.string(),
+  "plate": zod.string(),
+  "customer": zod.string(),
+  "serviceName": zod.string(),
+  "status": zod.enum(['INGRESADO', 'EN_SERVICIO', 'LISTO', 'PENDIENTE_DE_PAGO', 'PAGADO', 'ENTREGADO', 'ANULADO']),
+  "estimatedMinutes": zod.number().int().min(1).max(finishWorkerServiceResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(finishWorkerServiceResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get privacy-safe public service progress
+ */
+export const getCustomerOrderStatusPathTokenMin = 64;
+export const getCustomerOrderStatusPathTokenMax = 64;
+
+
+
+export const GetCustomerOrderStatusParams = zod.object({
+  "token": zod.coerce.string().min(getCustomerOrderStatusPathTokenMin).max(getCustomerOrderStatusPathTokenMax)
+})
+
+export const getCustomerOrderStatusResponseEstimatedMinutesMax = 1440;
+
+
+
+export const GetCustomerOrderStatusResponse = zod.object({
+  "serviceName": zod.string(),
+  "status": zod.enum(['INGRESADO', 'EN_SERVICIO', 'LISTO', 'PENDIENTE_DE_PAGO', 'PAGADO', 'ENTREGADO', 'ANULADO']),
+  "estimatedMinutes": zod.number().int().min(1).max(getCustomerOrderStatusResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
  * @summary List catalog services including paused entries
  */
 export const getServicesResponsePriceMin = 0;
@@ -92,6 +246,8 @@ export const getServicesResponsePriceSmallMin = 0;
 export const getServicesResponsePriceMediumMin = 0;
 
 export const getServicesResponsePriceLargeMin = 0;
+
+export const getServicesResponseEstimatedMinutesMax = 1440;
 
 
 
@@ -104,6 +260,7 @@ export const GetServicesResponseItem = zod.object({
   "priceSmall": zod.number().int().min(getServicesResponsePriceSmallMin),
   "priceMedium": zod.number().int().min(getServicesResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(getServicesResponsePriceLargeMin),
+  "estimatedMinutes": zod.number().int().min(1).max(getServicesResponseEstimatedMinutesMax).nullable(),
   "active": zod.boolean()
 })
 export const GetServicesResponse = zod.array(GetServicesResponseItem)
@@ -119,6 +276,8 @@ export const createServiceBodyPriceMediumMin = 0;
 
 export const createServiceBodyPriceLargeMin = 0;
 
+export const createServiceBodyEstimatedMinutesMax = 1440;
+
 
 
 export const CreateServiceBody = zod.object({
@@ -127,7 +286,8 @@ export const CreateServiceBody = zod.object({
   "category": zod.enum(['LAVADO', 'ADICIONAL', 'ESPECIALIZADO', 'GENERAL']),
   "priceSmall": zod.number().int().min(createServiceBodyPriceSmallMin),
   "priceMedium": zod.number().int().min(createServiceBodyPriceMediumMin),
-  "priceLarge": zod.number().int().min(createServiceBodyPriceLargeMin)
+  "priceLarge": zod.number().int().min(createServiceBodyPriceLargeMin),
+  "estimatedMinutes": zod.number().int().min(1).max(createServiceBodyEstimatedMinutesMax).nullable()
 })
 
 export const createServiceResponsePriceMin = 0;
@@ -137,6 +297,8 @@ export const createServiceResponsePriceSmallMin = 0;
 export const createServiceResponsePriceMediumMin = 0;
 
 export const createServiceResponsePriceLargeMin = 0;
+
+export const createServiceResponseEstimatedMinutesMax = 1440;
 
 
 
@@ -149,6 +311,7 @@ export const CreateServiceResponse = zod.object({
   "priceSmall": zod.number().int().min(createServiceResponsePriceSmallMin),
   "priceMedium": zod.number().int().min(createServiceResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(createServiceResponsePriceLargeMin),
+  "estimatedMinutes": zod.number().int().min(1).max(createServiceResponseEstimatedMinutesMax).nullable(),
   "active": zod.boolean()
 })
 
@@ -167,6 +330,8 @@ export const updateServiceBodyPriceMediumMin = 0;
 
 export const updateServiceBodyPriceLargeMin = 0;
 
+export const updateServiceBodyEstimatedMinutesMax = 1440;
+
 
 
 export const UpdateServiceBody = zod.object({
@@ -176,6 +341,7 @@ export const UpdateServiceBody = zod.object({
   "priceSmall": zod.number().int().min(updateServiceBodyPriceSmallMin).optional(),
   "priceMedium": zod.number().int().min(updateServiceBodyPriceMediumMin).optional(),
   "priceLarge": zod.number().int().min(updateServiceBodyPriceLargeMin).optional(),
+  "estimatedMinutes": zod.number().int().min(1).max(updateServiceBodyEstimatedMinutesMax).nullish(),
   "active": zod.boolean().optional()
 })
 
@@ -186,6 +352,8 @@ export const updateServiceResponsePriceSmallMin = 0;
 export const updateServiceResponsePriceMediumMin = 0;
 
 export const updateServiceResponsePriceLargeMin = 0;
+
+export const updateServiceResponseEstimatedMinutesMax = 1440;
 
 
 
@@ -198,6 +366,7 @@ export const UpdateServiceResponse = zod.object({
   "priceSmall": zod.number().int().min(updateServiceResponsePriceSmallMin),
   "priceMedium": zod.number().int().min(updateServiceResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(updateServiceResponsePriceLargeMin),
+  "estimatedMinutes": zod.number().int().min(1).max(updateServiceResponseEstimatedMinutesMax).nullable(),
   "active": zod.boolean()
 })
 
@@ -217,6 +386,8 @@ export const deleteServiceResponsePriceMediumMin = 0;
 
 export const deleteServiceResponsePriceLargeMin = 0;
 
+export const deleteServiceResponseEstimatedMinutesMax = 1440;
+
 
 
 export const DeleteServiceResponse = zod.object({
@@ -228,6 +399,7 @@ export const DeleteServiceResponse = zod.object({
   "priceSmall": zod.number().int().min(deleteServiceResponsePriceSmallMin),
   "priceMedium": zod.number().int().min(deleteServiceResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(deleteServiceResponsePriceLargeMin),
+  "estimatedMinutes": zod.number().int().min(1).max(deleteServiceResponseEstimatedMinutesMax).nullable(),
   "active": zod.boolean()
 })
 
@@ -239,6 +411,10 @@ export const GetOrdersQueryParams = zod.object({
   "status": zod.enum(['INGRESADO', 'EN_SERVICIO', 'LISTO', 'PENDIENTE_DE_PAGO', 'PAGADO', 'ENTREGADO', 'ANULADO']).optional(),
   "search": zod.coerce.string().optional()
 })
+
+export const getOrdersResponseEstimatedMinutesMax = 1440;
+
+export const getOrdersResponseActualDurationMinutesMin = 0;
 
 export const getOrdersResponseSubtotalMin = 0;
 
@@ -261,6 +437,14 @@ export const GetOrdersResponseItem = zod.object({
   "receiptSentAt": zod.coerce.date().nullable(),
   "serviceId": zod.number().int(),
   "serviceName": zod.string(),
+  "estimatedMinutes": zod.number().int().min(1).max(getOrdersResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(getOrdersResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
   "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
   "subtotal": zod.number().int().min(getOrdersResponseSubtotalMin),
   "discountType": zod.union([zod.literal('PORCENTAJE'),zod.literal('MONTO'),zod.literal(null)]).nullable(),
@@ -307,6 +491,10 @@ export const CreateOrderBody = zod.object({
   "discountValue": zod.number().int().min(createOrderBodyDiscountValueMin).nullish()
 })
 
+export const createOrderResponseEstimatedMinutesMax = 1440;
+
+export const createOrderResponseActualDurationMinutesMin = 0;
+
 export const createOrderResponseSubtotalMin = 0;
 
 export const createOrderResponseDiscountValueMin = 0;
@@ -328,6 +516,14 @@ export const CreateOrderResponse = zod.object({
   "receiptSentAt": zod.coerce.date().nullable(),
   "serviceId": zod.number().int(),
   "serviceName": zod.string(),
+  "estimatedMinutes": zod.number().int().min(1).max(createOrderResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(createOrderResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
   "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
   "subtotal": zod.number().int().min(createOrderResponseSubtotalMin),
   "discountType": zod.union([zod.literal('PORCENTAJE'),zod.literal('MONTO'),zod.literal(null)]).nullable(),
@@ -354,6 +550,10 @@ export const GetOrderByBarcodeParams = zod.object({
   "barcode": zod.coerce.string()
 })
 
+export const getOrderByBarcodeResponseEstimatedMinutesMax = 1440;
+
+export const getOrderByBarcodeResponseActualDurationMinutesMin = 0;
+
 export const getOrderByBarcodeResponseSubtotalMin = 0;
 
 export const getOrderByBarcodeResponseDiscountValueMin = 0;
@@ -375,6 +575,14 @@ export const GetOrderByBarcodeResponse = zod.object({
   "receiptSentAt": zod.coerce.date().nullable(),
   "serviceId": zod.number().int(),
   "serviceName": zod.string(),
+  "estimatedMinutes": zod.number().int().min(1).max(getOrderByBarcodeResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(getOrderByBarcodeResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
   "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
   "subtotal": zod.number().int().min(getOrderByBarcodeResponseSubtotalMin),
   "discountType": zod.union([zod.literal('PORCENTAJE'),zod.literal('MONTO'),zod.literal(null)]).nullable(),
@@ -401,6 +609,10 @@ export const GetOrderParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const getOrderResponseEstimatedMinutesMax = 1440;
+
+export const getOrderResponseActualDurationMinutesMin = 0;
+
 export const getOrderResponseSubtotalMin = 0;
 
 export const getOrderResponseDiscountValueMin = 0;
@@ -422,6 +634,14 @@ export const GetOrderResponse = zod.object({
   "receiptSentAt": zod.coerce.date().nullable(),
   "serviceId": zod.number().int(),
   "serviceName": zod.string(),
+  "estimatedMinutes": zod.number().int().min(1).max(getOrderResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(getOrderResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
   "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
   "subtotal": zod.number().int().min(getOrderResponseSubtotalMin),
   "discountType": zod.union([zod.literal('PORCENTAJE'),zod.literal('MONTO'),zod.literal(null)]).nullable(),
@@ -460,6 +680,10 @@ export const UpdateOrderBody = zod.object({
   "reason": zod.string().nullish()
 })
 
+export const updateOrderResponseEstimatedMinutesMax = 1440;
+
+export const updateOrderResponseActualDurationMinutesMin = 0;
+
 export const updateOrderResponseSubtotalMin = 0;
 
 export const updateOrderResponseDiscountValueMin = 0;
@@ -481,6 +705,14 @@ export const UpdateOrderResponse = zod.object({
   "receiptSentAt": zod.coerce.date().nullable(),
   "serviceId": zod.number().int(),
   "serviceName": zod.string(),
+  "estimatedMinutes": zod.number().int().min(1).max(updateOrderResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(updateOrderResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
   "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
   "subtotal": zod.number().int().min(updateOrderResponseSubtotalMin),
   "discountType": zod.union([zod.literal('PORCENTAJE'),zod.literal('MONTO'),zod.literal(null)]).nullable(),
@@ -517,6 +749,10 @@ export const SendOrderReceiptParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const sendOrderReceiptResponseEstimatedMinutesMax = 1440;
+
+export const sendOrderReceiptResponseActualDurationMinutesMin = 0;
+
 export const sendOrderReceiptResponseSubtotalMin = 0;
 
 export const sendOrderReceiptResponseDiscountValueMin = 0;
@@ -538,6 +774,14 @@ export const SendOrderReceiptResponse = zod.object({
   "receiptSentAt": zod.coerce.date().nullable(),
   "serviceId": zod.number().int(),
   "serviceName": zod.string(),
+  "estimatedMinutes": zod.number().int().min(1).max(sendOrderReceiptResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(sendOrderReceiptResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
   "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
   "subtotal": zod.number().int().min(sendOrderReceiptResponseSubtotalMin),
   "discountType": zod.union([zod.literal('PORCENTAJE'),zod.literal('MONTO'),zod.literal(null)]).nullable(),
@@ -558,11 +802,27 @@ export const SendOrderReceiptResponse = zod.object({
 
 
 /**
+ * @summary Create a customer progress link
+ */
+export const CreateOrderTrackingLinkParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const CreateOrderTrackingLinkResponse = zod.object({
+  "url": zod.string().url()
+})
+
+
+/**
  * @summary Send or retry the service completion notification
  */
 export const SendBackupNotificationParams = zod.object({
   "id": zod.coerce.number().int()
 })
+
+export const sendBackupNotificationResponseEstimatedMinutesMax = 1440;
+
+export const sendBackupNotificationResponseActualDurationMinutesMin = 0;
 
 export const sendBackupNotificationResponseSubtotalMin = 0;
 
@@ -585,6 +845,14 @@ export const SendBackupNotificationResponse = zod.object({
   "receiptSentAt": zod.coerce.date().nullable(),
   "serviceId": zod.number().int(),
   "serviceName": zod.string(),
+  "estimatedMinutes": zod.number().int().min(1).max(sendBackupNotificationResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(sendBackupNotificationResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
   "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
   "subtotal": zod.number().int().min(sendBackupNotificationResponseSubtotalMin),
   "discountType": zod.union([zod.literal('PORCENTAJE'),zod.literal('MONTO'),zod.literal(null)]).nullable(),
@@ -616,6 +884,10 @@ export const UpdateOrderStatusBody = zod.object({
   "reason": zod.string().nullish()
 })
 
+export const updateOrderStatusResponseEstimatedMinutesMax = 1440;
+
+export const updateOrderStatusResponseActualDurationMinutesMin = 0;
+
 export const updateOrderStatusResponseSubtotalMin = 0;
 
 export const updateOrderStatusResponseDiscountValueMin = 0;
@@ -637,6 +909,14 @@ export const UpdateOrderStatusResponse = zod.object({
   "receiptSentAt": zod.coerce.date().nullable(),
   "serviceId": zod.number().int(),
   "serviceName": zod.string(),
+  "estimatedMinutes": zod.number().int().min(1).max(updateOrderStatusResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(updateOrderStatusResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
   "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
   "subtotal": zod.number().int().min(updateOrderStatusResponseSubtotalMin),
   "discountType": zod.union([zod.literal('PORCENTAJE'),zod.literal('MONTO'),zod.literal(null)]).nullable(),
@@ -695,6 +975,10 @@ export const RecordPaymentBody = zod.object({
   "amount": zod.number().int().min(recordPaymentBodyAmountMin).nullish()
 })
 
+export const recordPaymentResponseEstimatedMinutesMax = 1440;
+
+export const recordPaymentResponseActualDurationMinutesMin = 0;
+
 export const recordPaymentResponseSubtotalMin = 0;
 
 export const recordPaymentResponseDiscountValueMin = 0;
@@ -716,6 +1000,14 @@ export const RecordPaymentResponse = zod.object({
   "receiptSentAt": zod.coerce.date().nullable(),
   "serviceId": zod.number().int(),
   "serviceName": zod.string(),
+  "estimatedMinutes": zod.number().int().min(1).max(recordPaymentResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(recordPaymentResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
   "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
   "subtotal": zod.number().int().min(recordPaymentResponseSubtotalMin),
   "discountType": zod.union([zod.literal('PORCENTAJE'),zod.literal('MONTO'),zod.literal(null)]).nullable(),

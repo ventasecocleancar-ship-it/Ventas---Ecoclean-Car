@@ -28,7 +28,7 @@ export async function createOrderBarcodePng(barcode: string) {
   });
 }
 
-export async function sendOrderReceipt(order: Order) {
+export async function sendOrderReceipt(order: Order, customerStatusUrl?: string) {
   if (!order.customerEmail) {
     throw new Error("La orden no tiene correo del cliente");
   }
@@ -74,6 +74,7 @@ export async function sendOrderReceipt(order: Order) {
         <img src="cid:ecoclean-barcode" alt="Código de barras ${barcode}" style="display:block;width:100%;max-width:360px;height:auto;margin:0 auto" />
         <p style="margin:12px 0 0;font-family:monospace;letter-spacing:.18em">${barcode}</p>
       </div>
+      ${customerStatusUrl ? `<div style="margin-top:20px;text-align:center"><a href="${escapeHtml(customerStatusUrl)}" style="display:inline-block;padding:13px 20px;background:#1e6b58;color:#fffdf7;text-decoration:none;border-radius:10px;font-weight:bold">Ver avance del servicio</a><p style="margin:10px 0 0;color:#789087;font-size:12px">Consulta el estado y la hora estimada desde este enlace privado.</p></div>` : ""}
       <p style="margin:20px 0 0;color:#789087;font-size:12px">Presenta este código al llegar para que el equipo encuentre tu orden.</p>
     </main>
   </body>

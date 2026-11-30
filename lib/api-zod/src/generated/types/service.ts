@@ -20,5 +20,11 @@ export interface Service {
   priceMedium: number;
   /** @minimum 0 */
   priceLarge: number;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutes: number | null;
   active: boolean;
 }

@@ -18,10 +18,14 @@ app.use(
     logger,
     serializers: {
       req(req) {
+        const url = req.url?.split("?")[0]?.replace(
+          /\/customer-status\/[a-f0-9]{64}(?=\/|$)/gi,
+          "/customer-status/[redacted]",
+        );
         return {
           id: req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          url,
         };
       },
       res(res) {

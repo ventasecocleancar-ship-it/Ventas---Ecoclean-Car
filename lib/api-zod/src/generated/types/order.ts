@@ -9,6 +9,7 @@ import type { BackupNotificationStatus } from './backupNotificationStatus';
 import type { OrderDiscountType } from './orderDiscountType';
 import type { OrderPaymentMethod } from './orderPaymentMethod';
 import type { OrderStatus } from './orderStatus';
+import type { OrderWorkerCount } from './orderWorkerCount';
 import type { ReceiptEmailStatus } from './receiptEmailStatus';
 import type { VehicleSize } from './vehicleSize';
 
@@ -25,6 +26,29 @@ export interface Order {
   receiptSentAt: Date | null;
   serviceId: number;
   serviceName: string;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutes: number | null;
+  /** @nullable */
+  serviceStartedAt: Date | null;
+  /** @nullable */
+  estimatedFinishAt: Date | null;
+  /** @nullable */
+  serviceFinishedAt: Date | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  actualDurationMinutes: number | null;
+  /** @nullable */
+  workerCount: OrderWorkerCount;
+  /** @nullable */
+  workerName: string | null;
+  /** @nullable */
+  workerPartnerName: string | null;
   vehicleSize: VehicleSize;
   /** @minimum 0 */
   subtotal: number;

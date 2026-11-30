@@ -48,6 +48,92 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Dashboard"
+  /me:
+    get:
+      operationId: getCurrentUser
+      tags: [users]
+      summary: Get current EcoClean role
+      responses:
+        "200":
+          description: Current signed-in user role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+  /worker/orders:
+    get:
+      operationId: getWorkerOrders
+      tags: [orders]
+      summary: List orders for the worker tablet
+      responses:
+        "200":
+          description: Orders waiting or currently in service
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkerOrder"
+  /worker/orders/{id}/start:
+    post:
+      operationId: startWorkerService
+      tags: [orders]
+      summary: Start an order service once
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkerStartInput"
+      responses:
+        "200":
+          description: Started order with immutable server start time
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerOrder"
+        "409":
+          description: Order is not waiting to start
+  /worker/orders/{id}/finish:
+    post:
+      operationId: finishWorkerService
+      tags: [orders]
+      summary: Finish a running order service
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: Finished order with recorded duration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerOrder"
+        "409":
+          description: Order is not in service
+  /customer-status/{token}:
+    get:
+      operationId: getCustomerOrderStatus
+      tags: [orders]
+      summary: Get privacy-safe public service progress
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 64
+            maxLength: 64
+      responses:
+        "200":
+          description: Customer-visible progress and estimated finish
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerOrderStatus"
+        "404":
+          description: Link not found or revoked
   /services:
     get:
       operationId: getServices
@@ -244,6 +330,20 @@ paths:
           description: Order has no customer email address
         "404":
           description: Order not found
+  /orders/{id}/tracking-link:
+    post:
+      operationId: createOrderTrackingLink
+      tags: [orders]
+      summary: Create a customer progress link
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: New privacy-safe customer link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackingLink"
   /orders/{id}/backup-notification:
     post:
       operationId: sendBackupNotification
@@ -424,7 +524,7 @@ components:
         - status
     Service:
       type: object
-      required: [id, name, description, category, price, priceSmall, priceMedium, priceLarge, active]
+      required: [id, name, description, category, price, priceSmall, priceMedium, priceLarge, estimatedMinutes, active]
       properties:
         id: { type: integer }
         name: { type: string }
@@ -435,10 +535,11 @@ components:
         priceSmall: { type: integer, minimum: 0 }
         priceMedium: { type: integer, minimum: 0 }
         priceLarge: { type: integer, minimum: 0 }
+        estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
         active: { type: boolean }
     ServiceInput:
       type: object
-      required: [name, description, category, priceSmall, priceMedium, priceLarge]
+      required: [name, description, category, priceSmall, priceMedium, priceLarge, estimatedMinutes]
       properties:
         name: { type: string, minLength: 1 }
         description: { type: string }
@@ -447,6 +548,7 @@ components:
         priceSmall: { type: integer, minimum: 0 }
         priceMedium: { type: integer, minimum: 0 }
         priceLarge: { type: integer, minimum: 0 }
+        estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
     ServiceUpdate:
       type: object
       properties:
@@ -457,6 +559,7 @@ components:
         priceSmall: { type: integer, minimum: 0 }
         priceMedium: { type: integer, minimum: 0 }
         priceLarge: { type: integer, minimum: 0 }
+        estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
         active: { type: boolean }
     ServiceCategory:
       type: string
@@ -481,7 +584,7 @@ components:
       enum: [EFECTIVO, DEBITO, CREDITO]
     Order:
       type: object
-      required: [id, number, plate, customer, phone, customerEmail, receiptEmailStatus, receiptSentAt, serviceId, serviceName, vehicleSize, subtotal, discountType, discountValue, discountAmount, price, backupNotificationStatus, backupNotificationEmail, backupNotifiedAt, status, createdAt, updatedAt, enteredBy, lastActionBy, paymentMethod, barcode]
+      required: [id, number, plate, customer, phone, customerEmail, receiptEmailStatus, receiptSentAt, serviceId, serviceName, estimatedMinutes, serviceStartedAt, estimatedFinishAt, serviceFinishedAt, actualDurationMinutes, workerCount, workerName, workerPartnerName, vehicleSize, subtotal, discountType, discountValue, discountAmount, price, backupNotificationStatus, backupNotificationEmail, backupNotifiedAt, status, createdAt, updatedAt, enteredBy, lastActionBy, paymentMethod, barcode]
       properties:
         id: { type: integer }
         number: { type: string }
@@ -494,6 +597,14 @@ components:
         receiptSentAt: { type: ["string", "null"], format: date-time }
         serviceId: { type: integer }
         serviceName: { type: string }
+        estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        serviceStartedAt: { type: ["string", "null"], format: date-time }
+        estimatedFinishAt: { type: ["string", "null"], format: date-time }
+        serviceFinishedAt: { type: ["string", "null"], format: date-time }
+        actualDurationMinutes: { type: ["integer", "null"], minimum: 0 }
+        workerCount: { type: ["integer", "null"], enum: [1, 2, null] }
+        workerName: { type: ["string", "null"] }
+        workerPartnerName: { type: ["string", "null"] }
         vehicleSize:
           $ref: "#/components/schemas/VehicleSize"
         subtotal: { type: integer, minimum: 0 }
@@ -517,6 +628,58 @@ components:
           type: ["string", "null"]
           enum: [EFECTIVO, DEBITO, CREDITO, null]
         barcode: { type: string }
+    WorkerOrder:
+      type: object
+      required: [id, number, plate, customer, serviceName, status, estimatedMinutes, serviceStartedAt, estimatedFinishAt, serviceFinishedAt, actualDurationMinutes, workerCount, workerName, workerPartnerName, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        number: { type: string }
+        plate: { type: string }
+        customer: { type: string }
+        serviceName: { type: string }
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        serviceStartedAt: { type: ["string", "null"], format: date-time }
+        estimatedFinishAt: { type: ["string", "null"], format: date-time }
+        serviceFinishedAt: { type: ["string", "null"], format: date-time }
+        actualDurationMinutes: { type: ["integer", "null"], minimum: 0 }
+        workerCount: { type: ["integer", "null"], enum: [1, 2, null] }
+        workerName: { type: ["string", "null"] }
+        workerPartnerName: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    WorkerStartInput:
+      type: object
+      required: [workerCount, partnerName]
+      properties:
+        workerCount: { type: integer, enum: [1, 2] }
+        partnerName: { type: ["string", "null"], maxLength: 120 }
+    CurrentUser:
+      type: object
+      required: [id, displayName, role]
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        role:
+          $ref: "#/components/schemas/UserRole"
+    CustomerOrderStatus:
+      type: object
+      required: [serviceName, status, estimatedMinutes, serviceStartedAt, estimatedFinishAt, serviceFinishedAt, updatedAt]
+      properties:
+        serviceName: { type: string }
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        serviceStartedAt: { type: ["string", "null"], format: date-time }
+        estimatedFinishAt: { type: ["string", "null"], format: date-time }
+        serviceFinishedAt: { type: ["string", "null"], format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TrackingLink:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, format: uri }
     OrderInput:
       type: object
       required: [plate, customer, phone, serviceIds, vehicleSize]

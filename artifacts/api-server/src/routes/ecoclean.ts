@@ -1,9 +1,11 @@
-import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { createHash, randomBytes } from "node:crypto";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { Router, type IRouter, type Request } from "express";
 import { clerkClient, getAuth } from "@clerk/express";
 import {
   CreateOrderBody,
   CreateServiceBody,
+  StartWorkerServiceBody,
   GetOrdersQueryParams,
   InviteUserBody,
   RecordPaymentBody,
@@ -56,6 +58,15 @@ const serviceCategories = ["LAVADO", "ADICIONAL", "ESPECIALIZADO", "GENERAL"] as
 const vehicleSizes = ["PEQUENO", "MEDIANO", "GRANDE"] as const;
 type ServiceCategory = (typeof serviceCategories)[number];
 type VehicleSize = (typeof vehicleSizes)[number];
+type RequestActor = {
+  userId: string;
+  displayName: string;
+  role: UserRole;
+};
+
+const requestActors = new WeakMap<Request, RequestActor>();
+const actorCache = new Map<string, { actor: RequestActor; expiresAt: number }>();
+const actorCacheTtlMs = 30_000;
 
 const catalogSeed: Array<typeof services.$inferInsert> = [
   { name: "Lavado Exterior", description: "Lavado exterior del vehículo.", category: "LAVADO", price: 17990, priceSmall: 15990, priceMedium: 17990, priceLarge: 18990 },
@@ -78,6 +89,8 @@ const catalogSeed: Array<typeof services.$inferInsert> = [
 ];
 
 function actorFor(req: Request) {
+  const actor = requestActors.get(req);
+  if (actor) return actor.userId;
   const userId = getAuth(req).userId;
   if (userId) return userId;
   if (process.env.NODE_ENV === "development") return "Supervisor de sucursal (demo)";
@@ -168,6 +181,12 @@ function orderNumber(id: number) {
 }
 
 function serializeOrder(order: Order) {
+  const estimatedFinishAt = order.serviceStartedAt && order.estimatedMinutes !== null
+    ? new Date(order.serviceStartedAt.getTime() + order.estimatedMinutes * 60_000)
+    : null;
+  const actualDurationMinutes = order.serviceStartedAt && order.serviceFinishedAt
+    ? Math.max(0, Math.round((order.serviceFinishedAt.getTime() - order.serviceStartedAt.getTime()) / 60_000))
+    : null;
   return {
     id: order.id,
     number: orderNumber(order.id),
@@ -181,6 +200,14 @@ function serializeOrder(order: Order) {
     receiptSentAt: order.receiptSentAt?.toISOString() ?? null,
     serviceId: order.serviceId,
     serviceName: order.serviceName,
+    estimatedMinutes: order.estimatedMinutes,
+    serviceStartedAt: order.serviceStartedAt?.toISOString() ?? null,
+    estimatedFinishAt: estimatedFinishAt?.toISOString() ?? null,
+    serviceFinishedAt: order.serviceFinishedAt?.toISOString() ?? null,
+    actualDurationMinutes,
+    workerCount: order.workerCount as 1 | 2 | null,
+    workerName: order.workerName,
+    workerPartnerName: order.workerPartnerName,
     vehicleSize: (vehicleSizes.includes(order.vehicleSize as VehicleSize)
       ? order.vehicleSize
       : "MEDIANO") as VehicleSize,
@@ -213,6 +240,69 @@ function serializeNotificationSettings(settings?: typeof notificationSettings.$i
   };
 }
 
+function serializeWorkerOrder(order: Order) {
+  const serialized = serializeOrder(order);
+  return {
+    id: serialized.id,
+    number: serialized.number,
+    plate: serialized.plate,
+    customer: serialized.customer,
+    serviceName: serialized.serviceName,
+    status: serialized.status,
+    estimatedMinutes: serialized.estimatedMinutes,
+    serviceStartedAt: serialized.serviceStartedAt,
+    estimatedFinishAt: serialized.estimatedFinishAt,
+    serviceFinishedAt: serialized.serviceFinishedAt,
+    actualDurationMinutes: serialized.actualDurationMinutes,
+    workerCount: serialized.workerCount,
+    workerName: serialized.workerName,
+    workerPartnerName: serialized.workerPartnerName,
+    createdAt: serialized.createdAt,
+    updatedAt: serialized.updatedAt,
+  };
+}
+
+function trackingTokenHash(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function newTrackingToken() {
+  const token = randomBytes(32).toString("hex");
+  return { token, hash: trackingTokenHash(token) };
+}
+
+function customerStatusUrl(req: Request, token: string) {
+  const configuredOrigin = process.env.PUBLIC_APP_URL?.trim();
+  const rawHost = req.headers["x-forwarded-host"] ?? req.get("host") ?? "";
+  const host = (Array.isArray(rawHost) ? rawHost[0] : rawHost).split(",")[0]?.trim() ?? "";
+  const basePath = (process.env.CUSTOMER_STATUS_BASE_PATH ?? "").replace(/\/+$/, "");
+  let origin: URL;
+  if (configuredOrigin) {
+    origin = new URL(configuredOrigin);
+  } else {
+    const candidate = new URL(`https://${host}`);
+    const hostname = candidate.hostname.toLowerCase();
+    const knownHost =
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname.endsWith(".replit.dev") ||
+      hostname.endsWith(".replit.app");
+    if (!knownHost) {
+      throw new Error("Configura PUBLIC_APP_URL para generar enlaces de seguimiento en este dominio");
+    }
+    origin = candidate;
+  }
+  if (!["https:", "http:"].includes(origin.protocol) || origin.username || origin.password) {
+    throw new Error("PUBLIC_APP_URL debe ser una URL HTTP(S) válida");
+  }
+  return new URL(`${basePath}/track/${token}`, origin).toString();
+}
+
+function estimatedFinish(order: Order) {
+  if (!order.serviceStartedAt || order.estimatedMinutes === null) return null;
+  return new Date(order.serviceStartedAt.getTime() + order.estimatedMinutes * 60_000);
+}
+
 function serializeService(service: typeof services.$inferSelect) {
   const priceMedium = service.priceMedium ?? service.price;
   return {
@@ -226,6 +316,7 @@ function serializeService(service: typeof services.$inferSelect) {
     priceSmall: service.priceSmall ?? service.price,
     priceMedium,
     priceLarge: service.priceLarge ?? service.price,
+    estimatedMinutes: service.estimatedMinutes,
     active: service.active,
   };
 }
@@ -257,10 +348,15 @@ async function addAudit(
   });
 }
 
-async function deliverOrderReceipt(orderId: number, actor: string, req: Request) {
+async function deliverOrderReceipt(orderId: number, actor: string, req: Request, customerTrackingUrl?: string) {
+  const replacementToken = customerTrackingUrl ? null : newTrackingToken();
   const [sending] = await db
     .update(orders)
-    .set({ receiptEmailStatus: "ENVIANDO", updatedAt: new Date() })
+    .set({
+      receiptEmailStatus: "ENVIANDO",
+      ...(replacementToken ? { customerStatusTokenHash: replacementToken.hash } : {}),
+      updatedAt: new Date(),
+    })
     .where(and(
       eq(orders.id, orderId),
       inArray(orders.receiptEmailStatus, ["NO_ENVIADO", "FALLIDO"]),
@@ -272,7 +368,9 @@ async function deliverOrderReceipt(orderId: number, actor: string, req: Request)
   }
 
   try {
-    await sendOrderReceipt(sending);
+    const statusUrl = customerTrackingUrl ??
+      (replacementToken ? customerStatusUrl(req, replacementToken.token) : undefined);
+    await sendOrderReceipt(sending, statusUrl);
   } catch (error) {
     req.log.error({ orderId, err: error }, "Order receipt delivery failed");
     const [failed] = await db
@@ -455,6 +553,68 @@ router.use(async (_req, _res, next) => {
   next();
 });
 
+router.use(async (req, res, next): Promise<void> => {
+  const isPublicCustomerStatus =
+    req.method === "GET" && /^\/customer-status\/[a-f0-9]{64}$/i.test(req.path);
+  if (isPublicCustomerStatus) {
+    next();
+    return;
+  }
+
+  const userId = getAuth(req).userId;
+  let actor: RequestActor | null = null;
+  if (!userId && process.env.NODE_ENV === "development") {
+    actor = {
+      userId: "Supervisor de sucursal (demo)",
+      displayName: "Supervisor de sucursal",
+      role: "SUPERVISOR",
+    };
+  } else if (userId) {
+    const cached = actorCache.get(userId);
+    if (cached && cached.expiresAt > Date.now()) {
+      actor = cached.actor;
+    } else {
+      try {
+        const user = await clerkClient.users.getUser(userId);
+        actor = {
+          userId,
+          displayName: [user.firstName, user.lastName].filter(Boolean).join(" ") || primaryEmail(user) || "Colaborador",
+          role: userRole(user.publicMetadata),
+        };
+        actorCache.set(userId, { actor, expiresAt: Date.now() + actorCacheTtlMs });
+      } catch {
+        res.status(503).json({ error: "No se pudo verificar el rol del usuario" });
+        return;
+      }
+    }
+  }
+  if (!actor) {
+    res.status(401).json({ error: "Debes iniciar sesión para operar EcoClean Car" });
+    return;
+  }
+
+  requestActors.set(req, actor);
+  if (req.path.startsWith("/worker/")) {
+    if (!["ADMIN", "SUPERVISOR", "OPERADOR"].includes(actor.role)) {
+      res.status(403).json({ error: "Tu rol no tiene acceso a la tablet del trabajador" });
+      return;
+    }
+  } else if (actor.role === "OPERADOR") {
+    res.status(403).json({ error: "La cuenta de operador solo puede acceder a la tablet del trabajador" });
+    return;
+  }
+  next();
+});
+
+router.get("/me", (req, res) => {
+  const actor = requestActors.get(req);
+  if (!actor) {
+    res.status(401).json({ error: "Debes iniciar sesión para operar EcoClean Car" });
+    return;
+  }
+  res.json({ id: actor.userId, displayName: actor.displayName, role: actor.role });
+});
+
 router.get("/dashboard", async (req, res) => {
   if (!requireActor(req, res)) return;
   const allOrders = await db.select().from(orders).orderBy(desc(orders.updatedAt));
@@ -505,6 +665,7 @@ router.post("/services", async (req, res) => {
     priceSmall: input.priceSmall,
     priceMedium: input.priceMedium,
     priceLarge: input.priceLarge,
+    estimatedMinutes: input.estimatedMinutes,
     active: true,
   }).returning();
   if (!created) {
@@ -540,6 +701,7 @@ router.patch("/services/:id", async (req, res) => {
     ...(input.priceSmall !== undefined ? { priceSmall: input.priceSmall } : {}),
     ...(input.priceMedium !== undefined ? { priceMedium: input.priceMedium, price: input.priceMedium } : {}),
     ...(input.priceLarge !== undefined ? { priceLarge: input.priceLarge } : {}),
+    ...(input.estimatedMinutes !== undefined ? { estimatedMinutes: input.estimatedMinutes } : {}),
     ...(input.active !== undefined ? { active: input.active } : {}),
   }).where(eq(services.id, id)).returning();
   if (!updated) {
@@ -551,6 +713,7 @@ router.patch("/services/:id", async (req, res) => {
     input.description !== undefined ? "descripción" : null,
     input.category !== undefined ? "categoría" : null,
     input.priceSmall !== undefined || input.priceMedium !== undefined || input.priceLarge !== undefined ? "precios" : null,
+    input.estimatedMinutes !== undefined ? "tiempo estimado" : null,
     input.active !== undefined ? "disponibilidad" : null,
   ].filter(Boolean).join(", ");
   await addAudit(actor, "SERVICIO_ACTUALIZADO", `Servicio ${updated.name} actualizado (${changed})`);
@@ -636,6 +799,10 @@ router.post("/orders", async (req, res) => {
     return;
   }
   const serviceName = selectedServices.map((service) => service.name).join(" + ");
+  const estimatedMinutes = selectedServices.every((service) => service.estimatedMinutes !== null)
+    ? selectedServices.reduce((sum, service) => sum + (service.estimatedMinutes ?? 0), 0)
+    : null;
+  const trackingToken = newTrackingToken();
   const catalogSubtotal = selectedServices.reduce((sum, service) => {
     const servicePrice = input.vehicleSize === "PEQUENO"
       ? service.priceSmall ?? service.price
@@ -662,6 +829,8 @@ router.post("/orders", async (req, res) => {
       customerEmail: input.customerEmail?.trim() || null,
       serviceId: primaryService.id,
       serviceName,
+      estimatedMinutes,
+      customerStatusTokenHash: trackingToken.hash,
       vehicleSize: input.vehicleSize,
       subtotal,
       discountType,
@@ -683,7 +852,7 @@ router.post("/orders", async (req, res) => {
     created.id,
   );
   const responseOrder = created.customerEmail
-    ? (await deliverOrderReceipt(created.id, actor, req)) ?? created
+    ? (await deliverOrderReceipt(created.id, actor, req, customerStatusUrl(req, trackingToken.token))) ?? created
     : created;
   if (input.priceOverride !== null && input.priceOverride !== undefined) {
     await addAudit(
@@ -707,6 +876,166 @@ router.post("/orders", async (req, res) => {
     );
   }
   res.status(201).json(serializeOrder(responseOrder));
+});
+
+router.get("/worker/orders", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(inArray(orders.status, ["INGRESADO", "EN_SERVICIO"]))
+    .orderBy(asc(orders.createdAt));
+  res.json(rows.map(serializeWorkerOrder));
+});
+
+router.post("/worker/orders/:id/start", async (req, res) => {
+  const actor = requestActors.get(req);
+  if (!actor) {
+    res.status(401).json({ error: "Inicia sesión para comenzar el servicio" });
+    return;
+  }
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    res.status(404).json({ error: "Orden no encontrada" });
+    return;
+  }
+  const input = StartWorkerServiceBody.parse(req.body);
+  if (input.workerCount === 2 && !input.partnerName?.trim()) {
+    res.status(400).json({ error: "Indica el nombre del segundo colaborador" });
+    return;
+  }
+  const startedAt = new Date();
+  const [started] = await db
+    .update(orders)
+    .set({
+      status: "EN_SERVICIO",
+      serviceStartedAt: startedAt,
+      workerCount: input.workerCount,
+      workerName: actor.displayName,
+      workerPartnerName: input.workerCount === 2 ? input.partnerName?.trim() ?? null : null,
+      lastActionBy: actor.userId,
+      updatedAt: startedAt,
+    })
+    .where(and(
+      eq(orders.id, id),
+      eq(orders.status, "INGRESADO"),
+      isNull(orders.serviceStartedAt),
+    ))
+    .returning();
+  if (!started) {
+    const [existing] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+    res.status(existing ? 409 : 404).json({
+      error: existing ? "Esta orden ya se inició o ya no está en espera" : "Orden no encontrada",
+    });
+    return;
+  }
+  await addAudit(
+    actor.userId,
+    "SERVICIO_INICIADO",
+    `Orden ${orderNumber(id)} iniciada por ${input.workerCount} colaborador${input.workerCount === 1 ? "" : "es"}`,
+    id,
+  );
+  res.json(serializeWorkerOrder(started));
+});
+
+router.post("/worker/orders/:id/finish", async (req, res) => {
+  const actor = requestActors.get(req);
+  if (!actor) {
+    res.status(401).json({ error: "Inicia sesión para finalizar el servicio" });
+    return;
+  }
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    res.status(404).json({ error: "Orden no encontrada" });
+    return;
+  }
+  const finishedAt = new Date();
+  const [finished] = await db
+    .update(orders)
+    .set({
+      status: "LISTO",
+      serviceFinishedAt: finishedAt,
+      lastActionBy: actor.userId,
+      updatedAt: finishedAt,
+    })
+    .where(and(
+      eq(orders.id, id),
+      eq(orders.status, "EN_SERVICIO"),
+      isNotNull(orders.serviceStartedAt),
+      isNull(orders.serviceFinishedAt),
+    ))
+    .returning();
+  if (!finished) {
+    const [existing] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+    res.status(existing ? 409 : 404).json({
+      error: existing ? "La orden no tiene un servicio activo para finalizar" : "Orden no encontrada",
+    });
+    return;
+  }
+  const duration = finished.serviceStartedAt
+    ? Math.max(0, Math.round((finishedAt.getTime() - finished.serviceStartedAt.getTime()) / 60_000))
+    : null;
+  await addAudit(
+    actor.userId,
+    "SERVICIO_FINALIZADO",
+    `Orden ${orderNumber(id)} finalizada${duration === null ? "" : ` en ${duration} minutos`}`,
+    id,
+  );
+  const responseOrder = await deliverBackupNotification(id, actor.userId, req) ?? finished;
+  res.json(serializeWorkerOrder(responseOrder));
+});
+
+router.get("/customer-status/:token", async (req, res) => {
+  const rawToken = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
+  if (!rawToken || !/^[a-f0-9]{64}$/i.test(rawToken)) {
+    res.status(404).json({ error: "Enlace de seguimiento no válido" });
+    return;
+  }
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.customerStatusTokenHash, trackingTokenHash(rawToken)))
+    .limit(1);
+  if (!order) {
+    res.status(404).json({ error: "Enlace de seguimiento no válido" });
+    return;
+  }
+  res.set("Cache-Control", "no-store, private");
+  res.json({
+    serviceName: order.serviceName,
+    status: order.status,
+    estimatedMinutes: order.estimatedMinutes,
+    serviceStartedAt: order.serviceStartedAt?.toISOString() ?? null,
+    estimatedFinishAt: estimatedFinish(order)?.toISOString() ?? null,
+    serviceFinishedAt: order.serviceFinishedAt?.toISOString() ?? null,
+    updatedAt: order.updatedAt.toISOString(),
+  });
+});
+
+router.post("/orders/:id/tracking-link", async (req, res) => {
+  const actor = requireActor(req, res);
+  if (!actor) return;
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    res.status(404).json({ error: "Orden no encontrada" });
+    return;
+  }
+  const [existing] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+  if (!existing) {
+    res.status(404).json({ error: "Orden no encontrada" });
+    return;
+  }
+  const token = newTrackingToken();
+  const [updated] = await db
+    .update(orders)
+    .set({ customerStatusTokenHash: token.hash, updatedAt: new Date(), lastActionBy: actor })
+    .where(eq(orders.id, id))
+    .returning();
+  if (!updated) {
+    res.status(500).json({ error: "No se pudo generar el enlace de seguimiento" });
+    return;
+  }
+  await addAudit(actor, "ENLACE_CLIENTE_GENERADO", `Enlace de seguimiento generado para ${orderNumber(id)}`, id);
+  res.json({ url: customerStatusUrl(req, token.token) });
 });
 
 router.get("/orders/barcode/:barcode", async (req, res) => {
@@ -902,6 +1231,10 @@ router.post("/orders/:id/status", async (req, res) => {
   if (!actor) return;
   const id = Number(req.params.id);
   const input = UpdateOrderStatusBody.parse(req.body);
+  if (input.status === "EN_SERVICIO" || input.status === "LISTO") {
+    res.status(409).json({ error: "Usa la tablet del trabajador para iniciar o finalizar el servicio" });
+    return;
+  }
   const [existing] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
   if (!existing) {
     res.status(404).json({ error: "Orden no encontrada" });

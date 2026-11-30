@@ -35,6 +35,7 @@ export const services = pgTable("ecoclean_services", {
   priceSmall: integer("price_small"),
   priceMedium: integer("price_medium"),
   priceLarge: integer("price_large"),
+  estimatedMinutes: integer("estimated_minutes"),
   active: boolean("active").notNull().default(true),
 });
 
@@ -50,6 +51,13 @@ export const orders = pgTable("ecoclean_orders", {
     .notNull()
     .references(() => services.id),
   serviceName: text("service_name").notNull(),
+  estimatedMinutes: integer("estimated_minutes"),
+  serviceStartedAt: timestamp("service_started_at", { withTimezone: true }),
+  serviceFinishedAt: timestamp("service_finished_at", { withTimezone: true }),
+  workerCount: integer("worker_count"),
+  workerName: text("worker_name"),
+  workerPartnerName: text("worker_partner_name"),
+  customerStatusTokenHash: text("customer_status_token_hash"),
   vehicleSize: text("vehicle_size").notNull().default("MEDIANO"),
   subtotal: integer("subtotal"),
   discountType: text("discount_type"),

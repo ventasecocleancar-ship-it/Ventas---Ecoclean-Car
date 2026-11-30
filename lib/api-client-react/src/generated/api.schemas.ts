@@ -32,6 +32,12 @@ export interface Service {
   priceMedium: number;
   /** @minimum 0 */
   priceLarge: number;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutes: number | null;
   active: boolean;
 }
 
@@ -46,6 +52,12 @@ export interface ServiceInput {
   priceMedium: number;
   /** @minimum 0 */
   priceLarge: number;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutes: number | null;
 }
 
 export interface ServiceUpdate {
@@ -59,6 +71,12 @@ export interface ServiceUpdate {
   priceMedium?: number;
   /** @minimum 0 */
   priceLarge?: number;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutes?: number | null;
   active?: boolean;
 }
 
@@ -125,6 +143,17 @@ export const PaymentMethod = {
 /**
  * @nullable
  */
+export type OrderWorkerCount = typeof OrderWorkerCount[keyof typeof OrderWorkerCount] | null;
+
+
+export const OrderWorkerCount = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+} as const;
+
+/**
+ * @nullable
+ */
 export type OrderDiscountType = typeof OrderDiscountType[keyof typeof OrderDiscountType] | null;
 
 
@@ -158,6 +187,29 @@ export interface Order {
   receiptSentAt: string | null;
   serviceId: number;
   serviceName: string;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutes: number | null;
+  /** @nullable */
+  serviceStartedAt: string | null;
+  /** @nullable */
+  estimatedFinishAt: string | null;
+  /** @nullable */
+  serviceFinishedAt: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  actualDurationMinutes: number | null;
+  /** @nullable */
+  workerCount: OrderWorkerCount;
+  /** @nullable */
+  workerName: string | null;
+  /** @nullable */
+  workerPartnerName: string | null;
   vehicleSize: VehicleSize;
   /** @minimum 0 */
   subtotal: number;
@@ -185,6 +237,106 @@ export interface Order {
   /** @nullable */
   paymentMethod: OrderPaymentMethod;
   barcode: string;
+}
+
+/**
+ * @nullable
+ */
+export type WorkerOrderWorkerCount = typeof WorkerOrderWorkerCount[keyof typeof WorkerOrderWorkerCount] | null;
+
+
+export const WorkerOrderWorkerCount = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+} as const;
+
+export interface WorkerOrder {
+  id: number;
+  number: string;
+  plate: string;
+  customer: string;
+  serviceName: string;
+  status: OrderStatus;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutes: number | null;
+  /** @nullable */
+  serviceStartedAt: string | null;
+  /** @nullable */
+  estimatedFinishAt: string | null;
+  /** @nullable */
+  serviceFinishedAt: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  actualDurationMinutes: number | null;
+  /** @nullable */
+  workerCount: WorkerOrderWorkerCount;
+  /** @nullable */
+  workerName: string | null;
+  /** @nullable */
+  workerPartnerName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type WorkerStartInputWorkerCount = typeof WorkerStartInputWorkerCount[keyof typeof WorkerStartInputWorkerCount];
+
+
+export const WorkerStartInputWorkerCount = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+} as const;
+
+export interface WorkerStartInput {
+  workerCount: WorkerStartInputWorkerCount;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  partnerName: string | null;
+}
+
+export type UserRole = typeof UserRole[keyof typeof UserRole];
+
+
+export const UserRole = {
+  ADMIN: 'ADMIN',
+  SUPERVISOR: 'SUPERVISOR',
+  CAJERO: 'CAJERO',
+  OPERADOR: 'OPERADOR',
+} as const;
+
+export interface CurrentUser {
+  id: string;
+  displayName: string;
+  role: UserRole;
+}
+
+export interface CustomerOrderStatus {
+  serviceName: string;
+  status: OrderStatus;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutes: number | null;
+  /** @nullable */
+  serviceStartedAt: string | null;
+  /** @nullable */
+  estimatedFinishAt: string | null;
+  /** @nullable */
+  serviceFinishedAt: string | null;
+  updatedAt: string;
+}
+
+export interface TrackingLink {
+  url: string;
 }
 
 /**
@@ -284,16 +436,6 @@ export interface AuditEvent {
   timestamp: string;
   severity: AuditEventSeverity;
 }
-
-export type UserRole = typeof UserRole[keyof typeof UserRole];
-
-
-export const UserRole = {
-  ADMIN: 'ADMIN',
-  SUPERVISOR: 'SUPERVISOR',
-  CAJERO: 'CAJERO',
-  OPERADOR: 'OPERADOR',
-} as const;
 
 export type UserStatus = typeof UserStatus[keyof typeof UserStatus];
 
