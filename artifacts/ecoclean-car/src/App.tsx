@@ -7,7 +7,7 @@ import {
   Activity, ArrowLeft, ArrowRight, Bell, Boxes, CarFront, Check, ChevronRight,
   CircleDollarSign, ClipboardCheck, Clock3, Copy, Droplets, ExternalLink, FileClock, Filter, Gauge,
   LayoutDashboard, Mail, Menu, MoreHorizontal, PanelLeft, Pencil, Plus, Printer, ReceiptText,
-  RefreshCw, ScanLine, Search, Settings2, ShieldCheck, Sparkles, Trash2, UserPlus, WalletCards, Wrench, X,
+  RefreshCw, ScanLine, Search, Settings2, ShieldCheck, Sparkles, Timer, Trash2, UserPlus, WalletCards, Wrench, X,
 } from 'lucide-react';
 import { Link, Redirect, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
@@ -19,7 +19,8 @@ import {
   useGetOrderByBarcode, useGetNotificationSettings, useInviteUser, useRecordPayment, useSendBackupNotification, useSendOrderReceipt, useUpdateNotificationSettings, useUpdateOrder, useUpdateOrderStatus,
   useUpdateService, type UserAccount, UserRole,
 } from '@workspace/api-client-react';
-import { TrackingPage, WorkerPage } from '@/WorkerWorkflow';
+import { WorkerTabletPage } from '@/pages/WorkerTabletPage';
+import { CustomerStatusPage } from '@/pages/CustomerStatusPage';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -209,11 +210,8 @@ function HomeRoute() {
 }
 
 function PortalGuard({ children }: { children: ReactNode }) {
-  const [location, setLocation] = useLocation();
+  const [location] = useLocation();
   const currentUser = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
-  useEffect(() => {
-    if (currentUser.data?.role === UserRole.OPERADOR && location !== '/worker') setLocation('/worker');
-  }, [currentUser.data?.role, location, setLocation]);
   const demoPreview = typeof window !== 'undefined' && (
     new URLSearchParams(window.location.search).get('demo') === '1' ||
     window.sessionStorage.getItem('ecoclean-demo') === '1'
@@ -223,7 +221,13 @@ function PortalGuard({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
   if (!clerkPubKey) return <>{children}</>;
-  return <><Show when="signed-in">{children}</Show><Show when="signed-out"><Redirect to="/" /></Show></>;
+  return <><Show when="signed-in">
+    {currentUser.isLoading ? <div className="app-grid flex min-h-[60vh] items-center justify-center"><p className="rounded-2xl bg-[#faf8f0] px-5 py-4 text-sm font-semibold text-[#668279]">Verificando permisos…</p></div>
+      : currentUser.isError || !currentUser.data ? <div role="alert" className="m-6 rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">No pudimos validar tu acceso. Actualiza la página o vuelve a ingresar.</div>
+        : currentUser.data.role === UserRole.OPERADOR && location !== '/worker' ? <Redirect to="/worker" />
+          : currentUser.data.role === UserRole.CAJERO && location === '/worker' ? <div className="m-6 rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">Tu cuenta no tiene acceso a la tablet del trabajador. <Link href="/dashboard" className="ml-1 underline">Volver al portal</Link></div>
+          : children}
+  </Show><Show when="signed-out"><Redirect to="/" /></Show></>;
 }
 
 function AppShell({ children }: { children: ReactNode }) {
@@ -365,6 +369,9 @@ function NewOrderPage() {
     .map(id => activeServices.find(service => service.id === id))
     .filter((service): service is Service => Boolean(service));
   const subtotal = selectedServices.reduce((sum, service) => sum + servicePrice(service, vehicleSize), 0);
+  const estimatedMinutes = selectedServices.length > 0 && selectedServices.every(service => service.estimatedMinutes !== null)
+    ? selectedServices.reduce((sum, service) => sum + (service.estimatedMinutes ?? 0), 0)
+    : null;
   const overrideSubtotal = form.priceOverride.trim() ? Number(form.priceOverride) : null;
   const pricingSubtotal = overrideSubtotal !== null && Number.isFinite(overrideSubtotal)
     ? overrideSubtotal
@@ -473,6 +480,7 @@ function NewOrderPage() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-start justify-between gap-3"><span className="text-xs font-bold text-[#355d50]">{service.name}</span><span className="shrink-0 text-xs font-bold text-[#285c4d]">{money(servicePrice(service, vehicleSize))}</span></span>
                       {service.description && <span className="mt-1 block text-[10px] leading-4 text-[#789087]">{service.description}</span>}
+                      <span className={`mt-1 block text-[10px] font-semibold ${service.estimatedMinutes === null ? 'text-[#9b771c]' : 'text-[#668279]'}`}>{service.estimatedMinutes === null ? 'Tiempo por configurar' : `${service.estimatedMinutes} min estimados`}</span>
                     </span>
                   </label>;
                 })}
@@ -484,6 +492,8 @@ function NewOrderPage() {
             <div className="mb-3 flex items-center justify-between"><p className="text-xs font-bold text-[#355d50]">Resumen</p><span className="rounded-full bg-white/70 px-2 py-1 text-[10px] font-semibold text-[#668279]">{selectedServices.length} {selectedServices.length === 1 ? 'servicio' : 'servicios'}</span></div>
             {selectedServices.length ? <div className="space-y-2">{selectedServices.map(service => <div key={service.id} className="flex justify-between gap-3 text-xs"><span className="text-[#668279]">{service.name}</span><span className="font-semibold text-[#355d50]">{money(servicePrice(service, vehicleSize))}</span></div>)}</div> : <p className="text-xs text-[#789087]">Selecciona al menos un servicio.</p>}
             <div className="mt-3 flex items-center justify-between border-t border-[#c9ddd0] pt-3"><span className="text-xs font-bold text-[#355d50]">Subtotal</span><strong data-testid="text-order-service-subtotal" className="text-sm font-bold text-[#285c4d]">{money(subtotal)}</strong></div>
+             <div className="mt-2 flex items-center justify-between gap-3 text-xs"><span className="font-bold text-[#355d50]">Tiempo total</span><strong data-testid="text-order-estimated-minutes" className={estimatedMinutes === null ? 'font-semibold text-[#9b771c]' : 'font-bold text-[#285c4d]'}>{estimatedMinutes === null ? selectedServices.length ? 'Por configurar' : '—' : `${estimatedMinutes} min`}</strong></div>
+             {selectedServices.length > 0 && estimatedMinutes === null && <p data-testid="status-order-estimate-missing" className="mt-2 text-[10px] leading-4 text-[#9b771c]">Configura los tiempos en Servicios para calcular una hora estimada confiable.</p>}
           </div>
           <div className="rounded-xl border border-[#e1e5dc] bg-[#f4f5ec] p-4">
             <div className="mb-3"><p className="text-xs font-bold text-[#355d50]">Descuento</p><p className="mt-1 text-[10px] leading-4 text-[#789087]">Se aplica sobre {form.priceOverride ? 'el total acordado' : 'la suma de los servicios'} y el servidor valida el resultado al registrar.</p></div>
@@ -511,10 +521,12 @@ function OrderDetailPage() {
   const id = Number(params.id);
   const query = useGetOrder(id, { query: { queryKey: getGetOrderQueryKey(id), retry: false } });
   const order = query.data ?? (query.isError ? demoOrders.find(item => item.id === id) : undefined);
+  const [liveNow, setLiveNow] = useState(Date.now());
   const updateStatus = useUpdateOrderStatus();
   const recordPayment = useRecordPayment();
   const sendReceipt = useSendOrderReceipt();
   const sendBackup = useSendBackupNotification();
+  const createTrackingLink = useCreateOrderTrackingLink();
   const updateOrder = useUpdateOrder();
   const [paymentMethod, setPaymentMethod] = useState<'EFECTIVO' | 'DEBITO' | 'CREDITO'>('EFECTIVO');
   const [editMode, setEditMode] = useState(false);
@@ -522,10 +534,17 @@ function OrderDetailPage() {
   const [phone, setPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [notice, setNotice] = useState('');
+  const [trackingUrl, setTrackingUrl] = useState('');
+  const [trackingNotice, setTrackingNotice] = useState('');
+  useEffect(() => {
+    if (order?.status !== OrderStatus.EN_SERVICIO) return;
+    const timer = window.setInterval(() => setLiveNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [order?.status]);
   if (query.isLoading) return <PageSkeleton />;
   if (!order) return <div className="rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-8 text-center"><h2 className="font-bold text-[#9b4e37]">No encontramos esta orden</h2><Link href="/orders" data-testid="link-order-not-found" className="mt-3 inline-block text-sm font-bold text-[#2f9274]">Volver a órdenes</Link></div>;
-  const move = (nextStatus: typeof OrderStatus[keyof typeof OrderStatus]) => {
-    updateStatus.mutate({ id: order.id, data: { status: nextStatus, reason: null } }, {
+  const move = (nextStatus: typeof OrderStatus[keyof typeof OrderStatus], reason: string | null = null) => {
+    updateStatus.mutate({ id: order.id, data: { status: nextStatus, reason } }, {
       onSuccess: next => {
         queryClient.setQueryData(getGetOrderQueryKey(order.id), next);
         queryClient.invalidateQueries({ queryKey: getGetOrdersQueryKey() });
@@ -577,8 +596,44 @@ function OrderDetailPage() {
       onError: () => setNotice('No se pudo enviar el aviso de respaldo. Revisa la configuración e inténtalo nuevamente.'),
     });
   };
+  const requeueLegacyOrder = () => {
+    if (!window.confirm('Esta orden no tiene hora de inicio registrada. ¿Devolverla a la fila para iniciar el cronómetro correctamente?')) return;
+    move(OrderStatus.INGRESADO, 'Orden anterior sin hora de inicio; supervisor la devolvió a la fila para registrar tiempos correctamente.');
+  };
+  const generateTrackingLink = () => {
+    setTrackingNotice('');
+    createTrackingLink.mutate({ id: order.id }, {
+      onSuccess: async result => {
+        setTrackingUrl(result.url);
+        try {
+          await navigator.clipboard.writeText(result.url);
+          setTrackingNotice('Enlace generado y copiado. Puedes compartirlo con el cliente.');
+        } catch {
+          setTrackingNotice('Enlace generado. Copia la dirección que aparece abajo para compartirla.');
+        }
+      },
+      onError: () => setTrackingNotice('No pudimos generar el enlace. Inténtalo nuevamente.'),
+    });
+  };
+  const copyTrackingLink = async () => {
+    try {
+      await navigator.clipboard.writeText(trackingUrl);
+      setTrackingNotice('Enlace copiado.');
+    } catch {
+      setTrackingNotice('Selecciona y copia el enlace desde el campo.');
+    }
+  };
   const currentIndex = order.status === OrderStatus.ANULADO ? -1 : statusOrder.indexOf(order.status as Exclude<typeof OrderStatus[keyof typeof OrderStatus], 'ANULADO'>);
   const next = currentIndex >= 0 ? statusOrder[currentIndex + 1] : undefined;
+  const tabletTransitionNext = next === OrderStatus.EN_SERVICIO || next === OrderStatus.LISTO;
+  const elapsedMinutes = order.serviceStartedAt
+    ? Math.max(0, Math.floor((liveNow - new Date(order.serviceStartedAt).getTime()) / 60_000))
+    : null;
+  const durationLabel = order.actualDurationMinutes !== null
+    ? `${order.actualDurationMinutes} min`
+    : order.status === OrderStatus.EN_SERVICIO && elapsedMinutes !== null
+      ? `${elapsedMinutes} min · en curso`
+      : 'Pendiente';
   return <div className="page-in">
     <Link href="/orders" data-testid="link-detail-back" className="mb-6 inline-flex items-center gap-2 text-xs font-bold text-[#668279] hover:text-[#1e6b58]"><ArrowLeft size={15} /> Volver a órdenes</Link>
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -589,12 +644,32 @@ function OrderDetailPage() {
       </div>
       <div className="flex gap-2">
         <Button type="button" data-testid="button-print-ticket" variant="outline" onClick={() => window.print()} className="rounded-xl border-[#ccd9d1] bg-[#faf8f0] text-[#285c4d]"><Printer size={16} /> Imprimir ticket</Button>
-        {next && <Button type="button" data-testid="button-next-status" disabled={updateStatus.isPending} onClick={() => move(next)} className="rounded-xl bg-[#1e6b58] font-bold text-[#fbf5e8] hover:bg-[#285c4d]">Marcar {statusMeta[next].label.toLowerCase()} <ArrowRight size={16} /></Button>}
+        {(order.status === OrderStatus.INGRESADO || order.status === OrderStatus.EN_SERVICIO) && <Button asChild data-testid="button-open-worker-tablet" className="rounded-xl bg-[#f4c957] font-bold text-[#173a32] hover:bg-[#e4ad2d]"><Link href="/worker"><Timer size={16} /> Abrir tablet</Link></Button>}
+        {order.status === OrderStatus.EN_SERVICIO && !order.serviceStartedAt && <Button type="button" data-testid="button-requeue-legacy-order" disabled={updateStatus.isPending} onClick={requeueLegacyOrder} variant="outline" className="rounded-xl border-[#e4bd7c] bg-[#fff8e5] text-[#765816] hover:bg-[#fff1c7]">{updateStatus.isPending ? 'Actualizando…' : 'Devolver a la fila'}</Button>}
+        {next && !tabletTransitionNext && <Button type="button" data-testid="button-next-status" disabled={updateStatus.isPending} onClick={() => move(next)} className="rounded-xl bg-[#1e6b58] font-bold text-[#fbf5e8] hover:bg-[#285c4d]">Marcar {statusMeta[next].label.toLowerCase()} <ArrowRight size={16} /></Button>}
       </div>
     </div>
     {notice && <div data-testid="status-order-notice" className="mt-5 flex items-center justify-between rounded-xl border border-[#bcd9c8] bg-[#e4f1e8] px-4 py-3 text-xs font-semibold text-[#2d765e]"><span className="flex items-center gap-2"><Check size={15} /> {notice}</span><button type="button" data-testid="button-dismiss-notice" onClick={() => setNotice('')}><X size={15} /></button></div>}
     <div className="mt-7 grid gap-5 xl:grid-cols-[1.4fr_.8fr]">
       <div className="space-y-5">
+        <Card data-testid="card-service-timing" className="border-[#dfe2d8] bg-[#faf8f0]">
+          <CardHeader><CardTitle className="display-font text-lg text-[#173a32]">Tiempo y equipo</CardTitle><p className="text-xs text-[#789087]">La duración planificada queda guardada al crear la orden.</p></CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl bg-[#eaf3ec] p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-[#789087]">Estimado</p><p data-testid="text-order-estimated-time" className="mt-1 text-sm font-bold text-[#285c4d]">{order.estimatedMinutes === null ? 'Por configurar' : `${order.estimatedMinutes} min`}</p></div>
+            <div className="rounded-xl bg-[#f1f2eb] p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-[#789087]">Tiempo real</p><p data-testid="text-order-actual-time" className="mt-1 text-sm font-bold text-[#285c4d]">{durationLabel}</p></div>
+            <div className="rounded-xl bg-[#f1f2eb] p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-[#789087]">Inicio</p><p data-testid="text-order-service-start" className="mt-1 text-sm font-bold text-[#285c4d]">{order.serviceStartedAt ? shortDate(order.serviceStartedAt) : 'Aún no iniciado'}</p></div>
+            <div className="rounded-xl bg-[#f1f2eb] p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-[#789087]">Equipo</p><p data-testid="text-order-worker-team" className="mt-1 text-sm font-bold text-[#285c4d]">{order.workerCount ? `${order.workerCount} colaborador${order.workerCount === 1 ? '' : 'es'}` : 'Pendiente de asignar'}</p><p className="mt-1 text-[10px] text-[#789087]">{[order.workerName, order.workerPartnerName].filter(Boolean).join(' · ')}</p></div>
+            {order.serviceFinishedAt && <div className="rounded-xl bg-[#e4efe9] p-3 sm:col-span-2"><p className="text-[10px] font-bold uppercase tracking-wide text-[#789087]">Finalizado</p><p data-testid="text-order-service-finished" className="mt-1 text-sm font-bold text-[#285c4d]">{shortDate(order.serviceFinishedAt)}</p></div>}
+          </CardContent>
+        </Card>
+        <Card data-testid="card-customer-tracking-link" className="border-[#dfe2d8] bg-[#faf8f0]">
+          <CardHeader><CardTitle className="display-font text-lg text-[#173a32]">Seguimiento del cliente</CardTitle><p className="text-xs leading-5 text-[#789087]">Genera un enlace privado para que vea el avance sin recibir avisos en cada cambio. El enlace vence en 30 días.</p></CardHeader>
+          <CardContent>
+            <Button type="button" data-testid="button-generate-customer-tracking-link" disabled={createTrackingLink.isPending} onClick={generateTrackingLink} className="h-10 w-full rounded-xl bg-[#1e6b58] text-xs font-bold text-white hover:bg-[#285c4d]">{createTrackingLink.isPending ? 'Generando…' : 'Generar enlace del cliente'} <Copy size={14} /></Button>
+            {trackingUrl && <div className="mt-3 flex gap-2"><Input data-testid="input-customer-tracking-link" readOnly value={trackingUrl} onFocus={event => event.currentTarget.select()} className="min-w-0 bg-[#f4f5ec] text-xs" /><Button type="button" data-testid="button-copy-customer-tracking-link" onClick={copyTrackingLink} variant="outline" className="shrink-0 rounded-xl border-[#ccd9d1] px-3 text-[#285c4d]"><Copy size={15} /><span className="sr-only">Copiar enlace</span></Button></div>}
+            {trackingNotice && <p role="status" data-testid="status-customer-tracking-link" className="mt-2 text-xs font-semibold text-[#2d765e]">{trackingNotice}</p>}
+          </CardContent>
+        </Card>
         <Card className="border-[#dfe2d8] bg-[#faf8f0]">
           <CardHeader><CardTitle className="display-font text-lg text-[#173a32]">Progreso del servicio</CardTitle><p className="text-xs text-[#789087]">Entrada → En puente → Servicio finalizado → Pago → Entrega</p></CardHeader>
           <CardContent><div className="relative flex justify-between before:absolute before:left-5 before:right-5 before:top-5 before:h-0.5 before:bg-[#d9e3da] sm:before:left-7 sm:before:right-7">{statusOrder.map((step, index) => { const done = index <= currentIndex; const active = step === order.status; return <div key={step} className="relative z-10 flex w-1/6 flex-col items-center gap-2 text-center"><span className={`grid h-10 w-10 place-items-center rounded-full border-4 border-[#faf8f0] text-xs font-bold ${done ? 'bg-[#2f9274] text-white' : 'bg-[#e1e8df] text-[#8aa097]'} ${active ? 'ring-4 ring-[#f4d777]/60' : ''}`}>{done ? <Check size={15} /> : index + 1}</span><span className={`text-[10px] font-bold leading-3 ${active ? 'text-[#285c4d]' : 'text-[#8aa097]'}`}>{statusMeta[step].label}</span></div>; })}</div></CardContent>
@@ -682,6 +757,7 @@ function ServicesPage() {
     priceSmall: '',
     priceMedium: '',
     priceLarge: '',
+    estimatedMinutes: '',
   });
   const [form, setForm] = useState(emptyForm);
   const [notice, setNotice] = useState('');
@@ -699,6 +775,7 @@ function ServicesPage() {
       priceSmall: String(service.priceSmall),
       priceMedium: String(service.priceMedium),
       priceLarge: String(service.priceLarge),
+      estimatedMinutes: service.estimatedMinutes === null ? '' : String(service.estimatedMinutes),
     });
     setOpen(true);
   };
@@ -710,6 +787,11 @@ function ServicesPage() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setNotice('');
+    const estimatedMinutes = form.estimatedMinutes.trim() ? Number(form.estimatedMinutes) : null;
+    if (estimatedMinutes !== null && (!Number.isSafeInteger(estimatedMinutes) || estimatedMinutes < 1 || estimatedMinutes > 1440)) {
+      setNotice('El tiempo estimado debe ser un número entero entre 1 y 1.440 minutos.');
+      return;
+    }
     const data = {
       name: form.name.trim(),
       description: form.description.trim(),
@@ -717,6 +799,7 @@ function ServicesPage() {
       priceSmall: Number(form.priceSmall),
       priceMedium: Number(form.priceMedium),
       priceLarge: Number(form.priceLarge),
+      estimatedMinutes,
     };
     if (editingId !== null) {
       updateService.mutate({ id: editingId, data }, {
@@ -765,6 +848,7 @@ function ServicesPage() {
           <div><Label htmlFor="service-name">Nombre</Label><Input id="service-name" data-testid="input-service-name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required className="mt-2 bg-[#fbf8ef]" placeholder="Lavado de motor" /></div>
           <div><Label htmlFor="service-category">Categoría</Label><select id="service-category" data-testid="select-service-category" value={form.category} onChange={e => setForm({ ...form, category: e.target.value as typeof form.category })} className="mt-2 h-10 w-full rounded-md border border-[#d7ded5] bg-[#fbf8ef] px-3 text-sm text-[#355d50]">{categories.map(category => <option key={category} value={category}>{serviceCategoryLabel(category)}</option>)}</select></div>
           <div className="md:col-span-2"><Label htmlFor="service-description">Descripción</Label><Input id="service-description" data-testid="input-service-description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} className="mt-2 bg-[#fbf8ef]" placeholder="Qué incluye…" /></div>
+          <div className="md:col-span-2"><Label htmlFor="service-estimated-minutes">Tiempo estimado en minutos</Label><Input id="service-estimated-minutes" data-testid="input-service-estimated-minutes" type="number" min="1" max="1440" step="1" value={form.estimatedMinutes} onChange={e => setForm({ ...form, estimatedMinutes: e.target.value })} className="mt-2 max-w-xs bg-[#fbf8ef]" placeholder="Por configurar" /><p className="mt-1 text-[10px] text-[#789087]">Se usa para calcular la hora estimada de término en cada nueva orden. El historial no cambia.</p></div>
           <fieldset className="grid gap-3 sm:grid-cols-3 md:col-span-2">
             <legend className="mb-2 text-xs font-bold text-[#355d50]">Precios por tamaño de vehículo</legend>
             {[
@@ -788,6 +872,7 @@ function ServicesPage() {
               <div className="flex items-start justify-between"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e4efe9] text-[#2f9274]"><Droplets size={18} /></span><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${service.active ? 'bg-[#e4efe9] text-[#2d765e]' : 'bg-[#eee9de] text-[#897e70]'}`}>{service.active ? 'Activo' : 'Pausado'}</span></div>
               <h3 data-testid={`text-service-name-${service.id}`} className="display-font mt-5 text-lg font-bold text-[#173a32]">{service.name}</h3>
               <p className="mt-2 min-h-10 text-xs leading-5 text-[#789087]">{service.description || 'Sin descripción.'}</p>
+              <div data-testid={`text-service-estimate-${service.id}`} className={`mt-3 inline-flex rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${service.estimatedMinutes === null ? 'bg-[#fff0c9] text-[#906d19]' : 'bg-[#e4efe9] text-[#2d765e]'}`}>{service.estimatedMinutes === null ? 'Tiempo por configurar' : `${service.estimatedMinutes} min estimados`}</div>
               <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#e7e8df] pt-4">
                 {[['Pequeño', service.priceSmall], ['Mediano', service.priceMedium], ['Grande', service.priceLarge]].map(([label, price]) => <div key={label} className="rounded-lg bg-[#f1f2eb] p-2"><p className="text-[9px] uppercase tracking-wide text-[#8aa097]">{label}</p><strong className="mt-1 block text-xs text-[#285c4d]">{money(Number(price))}</strong></div>)}
               </div>
@@ -910,7 +995,7 @@ function TeamRow({ account, onDelete, disabled }: { account: UserAccount; onDele
 }
 
 function Router() {
-  return <ErrorBoundary resetKey={location.pathname}><Switch><Route path="/" component={HomeRoute} /><Route path="/sign-in/*?" component={clerkPubKey ? ClerkSignInPage : () => <AuthPage mode="sign-in" />} /><Route path="/sign-up/*?" component={clerkPubKey ? ClerkSignUpPage : () => <AuthPage mode="sign-up" />} /><Route path="/dashboard"><PortalGuard><AppShell><DashboardPage /></AppShell></PortalGuard></Route><Route path="/orders/new"><PortalGuard><AppShell><NewOrderPage /></AppShell></PortalGuard></Route><Route path="/orders/:id"><PortalGuard><AppShell><OrderDetailPage /></AppShell></PortalGuard></Route><Route path="/orders"><PortalGuard><AppShell><OrdersPage /></AppShell></PortalGuard></Route><Route path="/services"><PortalGuard><AppShell><ServicesPage /></AppShell></PortalGuard></Route><Route path="/audit"><PortalGuard><AppShell><AuditPage /></AppShell></PortalGuard></Route><Route path="/settings"><PortalGuard><AppShell><SettingsPage /></AppShell></PortalGuard></Route><Route><Redirect to="/" /></Route></Switch></ErrorBoundary>;
+  return <ErrorBoundary resetKey={location.pathname}><Switch><Route path="/" component={HomeRoute} /><Route path="/sign-in/*?" component={clerkPubKey ? ClerkSignInPage : () => <AuthPage mode="sign-in" />} /><Route path="/sign-up/*?" component={clerkPubKey ? ClerkSignUpPage : () => <AuthPage mode="sign-up" />} /><Route path="/track/:token" component={CustomerStatusPage} /><Route path="/worker"><PortalGuard><WorkerTabletPage /></PortalGuard></Route><Route path="/dashboard"><PortalGuard><AppShell><DashboardPage /></AppShell></PortalGuard></Route><Route path="/orders/new"><PortalGuard><AppShell><NewOrderPage /></AppShell></PortalGuard></Route><Route path="/orders/:id"><PortalGuard><AppShell><OrderDetailPage /></AppShell></PortalGuard></Route><Route path="/orders"><PortalGuard><AppShell><OrdersPage /></AppShell></PortalGuard></Route><Route path="/services"><PortalGuard><AppShell><ServicesPage /></AppShell></PortalGuard></Route><Route path="/audit"><PortalGuard><AppShell><AuditPage /></AppShell></PortalGuard></Route><Route path="/settings"><PortalGuard><AppShell><SettingsPage /></AppShell></PortalGuard></Route><Route><Redirect to="/" /></Route></Switch></ErrorBoundary>;
 }
 
 export default function App() {

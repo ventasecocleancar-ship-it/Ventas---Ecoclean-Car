@@ -24,6 +24,7 @@ import {
 import { calculateOrderDiscount, recalculateOrderDiscount } from "../lib/order-pricing";
 import {
   auditEvents,
+  customerStatusTokens,
   notificationSettings,
   orders,
   services,
@@ -271,6 +272,13 @@ function newTrackingToken() {
   return { token, hash: trackingTokenHash(token) };
 }
 
+const CUSTOMER_TRACKING_LINK_TTL_DAYS = 30;
+function trackingTokenExpiresAt(issuedAt = new Date()) {
+  const expiresAt = new Date(issuedAt);
+  expiresAt.setUTCDate(expiresAt.getUTCDate() + CUSTOMER_TRACKING_LINK_TTL_DAYS);
+  return expiresAt;
+}
+
 function customerStatusUrl(req: Request, token: string) {
   const configuredOrigin = process.env.PUBLIC_APP_URL?.trim();
   const rawHost = req.headers["x-forwarded-host"] ?? req.get("host") ?? "";
@@ -368,6 +376,13 @@ async function deliverOrderReceipt(orderId: number, actor: string, req: Request,
   }
 
   try {
+    if (replacementToken) {
+      await db.insert(customerStatusTokens).values({
+        orderId,
+        tokenHash: replacementToken.hash,
+        expiresAt: trackingTokenExpiresAt(),
+      });
+    }
     const statusUrl = customerTrackingUrl ??
       (replacementToken ? customerStatusUrl(req, replacementToken.token) : undefined);
     await sendOrderReceipt(sending, statusUrl);
@@ -555,7 +570,7 @@ router.use(async (_req, _res, next) => {
 
 router.use(async (req, res, next): Promise<void> => {
   const isPublicCustomerStatus =
-    req.method === "GET" && /^\/customer-status\/[a-f0-9]{64}$/i.test(req.path);
+    req.method === "GET" && req.path.startsWith("/customer-status/");
   if (isPublicCustomerStatus) {
     next();
     return;
@@ -845,6 +860,11 @@ router.post("/orders", async (req, res) => {
     res.status(500).json({ error: "No se pudo crear la orden" });
     return;
   }
+  await db.insert(customerStatusTokens).values({
+    orderId: created.id,
+    tokenHash: trackingToken.hash,
+    expiresAt: trackingTokenExpiresAt(),
+  });
   await addAudit(
     actor,
     "ORDEN_CREADA",
@@ -990,12 +1010,17 @@ router.get("/customer-status/:token", async (req, res) => {
     res.status(404).json({ error: "Enlace de seguimiento no válido" });
     return;
   }
-  const [order] = await db
+  const [issuedToken] = await db
     .select()
-    .from(orders)
-    .where(eq(orders.customerStatusTokenHash, trackingTokenHash(rawToken)))
+    .from(customerStatusTokens)
+    .where(eq(customerStatusTokens.tokenHash, trackingTokenHash(rawToken)))
     .limit(1);
-  if (!order) {
+  const [order] = issuedToken
+    ? await db.select().from(orders).where(eq(orders.id, issuedToken.orderId)).limit(1)
+    : await db.select().from(orders).where(eq(orders.customerStatusTokenHash, trackingTokenHash(rawToken))).limit(1);
+  const expiresAt = issuedToken?.expiresAt
+    ?? trackingTokenExpiresAt(issuedToken?.createdAt ?? order?.createdAt ?? new Date(0));
+  if (!order || expiresAt <= new Date()) {
     res.status(404).json({ error: "Enlace de seguimiento no válido" });
     return;
   }
@@ -1025,15 +1050,11 @@ router.post("/orders/:id/tracking-link", async (req, res) => {
     return;
   }
   const token = newTrackingToken();
-  const [updated] = await db
-    .update(orders)
-    .set({ customerStatusTokenHash: token.hash, updatedAt: new Date(), lastActionBy: actor })
-    .where(eq(orders.id, id))
-    .returning();
-  if (!updated) {
-    res.status(500).json({ error: "No se pudo generar el enlace de seguimiento" });
-    return;
-  }
+  await db.insert(customerStatusTokens).values({
+    orderId: id,
+    tokenHash: token.hash,
+    expiresAt: trackingTokenExpiresAt(),
+  });
   await addAudit(actor, "ENLACE_CLIENTE_GENERADO", `Enlace de seguimiento generado para ${orderNumber(id)}`, id);
   res.json({ url: customerStatusUrl(req, token.token) });
 });
@@ -1241,6 +1262,19 @@ router.post("/orders/:id/status", async (req, res) => {
     return;
   }
   const status = input.status as OrderStatus;
+  const legacyRequeue =
+    existing.status === "EN_SERVICIO" &&
+    existing.serviceStartedAt === null &&
+    status === "INGRESADO" &&
+    ["ADMIN", "SUPERVISOR"].includes(requestActors.get(req)?.role ?? "");
+  if (existing.status === "EN_SERVICIO" && !legacyRequeue) {
+    res.status(409).json({ error: "El cronómetro activo solo se cierra desde la tablet del trabajador" });
+    return;
+  }
+  if (existing.serviceStartedAt && status === "INGRESADO") {
+    res.status(409).json({ error: "No se puede reiniciar ni pausar un servicio que ya comenzó" });
+    return;
+  }
   const [updated] = await db
     .update(orders)
     .set({ status, lastActionBy: actor, updatedAt: new Date() })
@@ -1251,7 +1285,7 @@ router.post("/orders/:id/status", async (req, res) => {
     status === "ANULADO" ? "ORDEN_ANULADA" : "ESTADO_ACTUALIZADO",
     input.reason ?? `Orden ${orderNumber(id)} pasó de ${existing.status} a ${status}`,
     id,
-    status === "ANULADO" ? "CRITICAL" : "INFO",
+    status === "ANULADO" ? "CRITICAL" : legacyRequeue ? "WARNING" : "INFO",
   );
   const responseOrder = existing.status !== "LISTO" && status === "LISTO"
     ? (await deliverBackupNotification(id, actor, req)) ?? updated!

@@ -37,6 +37,7 @@ Software de ventas, operación y control de caja para una empresa de lavado de a
 - Prices are copied onto each order at intake, preserving the historical sale value even if the service catalog changes later.
 - Services have separate prices for small, medium, and large vehicles; removing a service pauses it for future orders without deleting it or changing past orders.
 - Order operations are tracked as Entrada, En puente, and Servicio finalizado; payments are recorded at the counter with cash, debit, or credit rather than charged online.
+- Service estimates may remain unconfigured until an administrator sets them; new orders snapshot the estimate, worker start/finish timestamps are server-owned, and private customer-tracking links expire after 30 days.
 - SII readiness is represented in the settings surface, while live electronic document emission remains a separate integration step.
 
 ## Product

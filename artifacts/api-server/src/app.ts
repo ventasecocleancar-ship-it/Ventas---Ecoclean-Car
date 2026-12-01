@@ -19,7 +19,7 @@ app.use(
     serializers: {
       req(req) {
         const url = req.url?.split("?")[0]?.replace(
-          /\/customer-status\/[a-f0-9]{64}(?=\/|$)/gi,
+          /\/customer-status\/[^/?]+(?=\/|$)/gi,
           "/customer-status/[redacted]",
         );
         return {

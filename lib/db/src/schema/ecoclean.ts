@@ -75,6 +75,14 @@ export const orders = pgTable("ecoclean_orders", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const customerStatusTokens = pgTable("ecoclean_customer_status_tokens", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull().references(() => orders.id),
+  tokenHash: text("token_hash").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+});
+
 export const notificationSettings = pgTable("ecoclean_notification_settings", {
   id: integer("id").primaryKey().default(1),
   backupEmail: text("backup_email"),
