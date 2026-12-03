@@ -23,6 +23,7 @@ Software de ventas, operación y control de caja para una empresa de lavado de a
 ## Where things live
 
 - `artifacts/ecoclean-car` — web portal, landing page, demo view and Clerk-ready access screens
+- `artifacts/ecoclean-worker` — portal web independiente para operadores en tablets vinculadas
 - `artifacts/api-server/src/routes/ecoclean.ts` — API routes for dashboard, services, orders, payments and audit
 - `lib/api-spec/openapi.yaml` — source of truth for API contracts
 - `lib/db/src/schema/ecoclean.ts` — PostgreSQL schema for services, orders and audit events
@@ -33,6 +34,8 @@ Software de ventas, operación y control de caja para una empresa de lavado de a
 - Orders are append-only from the operator's perspective: status changes and edits create audit events instead of deleting the original order.
 - The public landing page remains accessible without a session; operational routes use Clerk sessions in production.
 - User lifecycle is administrator-controlled: the first Clerk account bootstraps as `ADMIN`, collaborators are invited with a role, and deleting access never deletes operational history.
+- Worker access is separated from administration: supervisors invite individual `OPERADOR` accounts and issue one-use tablet pairing links; only an authorized device can read or update the worker queue.
+- Worker device secrets and pairing codes are stored as hashes, and revoking or replacing a tablet binding immediately invalidates its access.
 - Development preview supports an explicitly labeled demo path so the owner can review the portal before inviting the supervisor.
 - Prices are copied onto each order at intake, preserving the historical sale value even if the service catalog changes later.
 - Services have separate prices for small, medium, and large vehicles; removing a service pauses it for future orders without deleting it or changing past orders.
@@ -49,6 +52,7 @@ Software de ventas, operación y control de caja para una empresa de lavado de a
 - Service catalog, order search and filters, customer edits, and security audit timeline.
 - Role framing for administrator and branch supervisor, with Clerk-ready sign-in pages.
 - Administrator-controlled collaborator invitations and account removal through the settings surface.
+- Supervisor-operated worker invitations, one-tablet pairing, service timers and customer progress email notifications.
 - Administrator-only monthly sales, discount, IVA, targets, break-even, bonus estimates, and service-time analysis with Excel import/export.
 
 ## User preferences

@@ -301,6 +301,75 @@ export interface WorkerStartInput {
   partnerName: string | null;
 }
 
+export type WorkerTeamMemberStatus = typeof WorkerTeamMemberStatus[keyof typeof WorkerTeamMemberStatus];
+
+
+export const WorkerTeamMemberStatus = {
+  ACTIVO: 'ACTIVO',
+  INVITADO: 'INVITADO',
+} as const;
+
+export interface WorkerTeamMember {
+  id: string;
+  email: string;
+  displayName: string;
+  status: WorkerTeamMemberStatus;
+  deviceBound: boolean;
+  /** @nullable */
+  deviceName: string | null;
+  /** @nullable */
+  pairingExpiresAt: string | null;
+}
+
+export interface WorkerInvitationInput {
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  firstName: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  lastName: string;
+}
+
+export interface WorkerInvitation {
+  id: string;
+  email: string;
+  displayName: string;
+  invitationUrl: string;
+  pairingCode: string;
+  pairingUrl: string;
+  expiresAt: string;
+}
+
+export interface WorkerPairingLink {
+  pairingCode: string;
+  pairingUrl: string;
+  expiresAt: string;
+}
+
+export interface WorkerDevicePairInput {
+  /**
+     * @minLength 8
+     * @maxLength 24
+     */
+  pairingCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  deviceName: string;
+}
+
+export interface WorkerDevicePair {
+  /** @minLength 64 */
+  deviceToken: string;
+  deviceName: string;
+}
+
 export type UserRole = typeof UserRole[keyof typeof UserRole];
 
 
@@ -591,6 +660,8 @@ export interface ManagementWorkbookImport {
   sales?: ManagementWorkbookImportSalesItem[];
   parameters: ManagementWorkbookImportParameters;
 }
+
+export type WorkerDeviceTokenParameter = string;
 
 export type ImportManagementWorkbook200 = {
   importedServices: number;

@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/ecoclean-worker/"
+title = "EcoClean Car · Trabajador"
+description = "Portal independiente para trabajadores EcoClean Car: acceso seguro desde una tablet vinculada, órdenes asignadas y avance del servicio con cronómetro."
+version = "1.0.0"
+id = "artifacts/ecoclean-worker"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/ecoclean-worker/" ]
+localPort = 25282
+
+[services.development]
+run = "pnpm --filter @workspace/ecoclean-worker run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/ecoclean-worker", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/ecoclean-worker/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25282"
+BASE_PATH = "/ecoclean-worker/"

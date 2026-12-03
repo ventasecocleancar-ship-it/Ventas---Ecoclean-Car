@@ -109,6 +109,8 @@ paths:
       operationId: getWorkerOrders
       tags: [orders]
       summary: List orders for the worker tablet
+      parameters:
+        - $ref: "#/components/parameters/WorkerDeviceToken"
       responses:
         "200":
           description: Orders waiting or currently in service
@@ -125,6 +127,7 @@ paths:
       summary: Start an order service once
       parameters:
         - $ref: "#/components/parameters/OrderId"
+        - $ref: "#/components/parameters/WorkerDeviceToken"
       requestBody:
         required: true
         content:
@@ -147,6 +150,7 @@ paths:
       summary: Finish a running order service
       parameters:
         - $ref: "#/components/parameters/OrderId"
+        - $ref: "#/components/parameters/WorkerDeviceToken"
       responses:
         "200":
           description: Finished order with recorded duration
@@ -156,6 +160,100 @@ paths:
                 $ref: "#/components/schemas/WorkerOrder"
         "409":
           description: Order is not in service
+  /worker/team:
+    get:
+      operationId: getWorkerTeam
+      tags: [users]
+      summary: List workers and tablet binding status for supervisors
+      responses:
+        "200":
+          description: Workers and invitations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkerTeamMember"
+        "403":
+          description: Supervisor access required
+  /worker/invitations:
+    post:
+      operationId: createWorkerInvitation
+      tags: [users]
+      summary: Invite a worker and generate a tablet pairing link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkerInvitationInput"
+      responses:
+        "201":
+          description: Worker invitation and pairing link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerInvitation"
+        "403":
+          description: Supervisor access required
+  /worker/team/{userId}/pairing-code:
+    post:
+      operationId: regenerateWorkerPairingLink
+      tags: [users]
+      summary: Generate a replacement tablet pairing link
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Replacement pairing link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerPairingLink"
+        "404":
+          description: Worker not found
+  /worker/team/{userId}/device:
+    delete:
+      operationId: revokeWorkerDevice
+      tags: [users]
+      summary: Revoke a worker tablet binding
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Device binding revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerTeamMember"
+  /worker/device/pair:
+    post:
+      operationId: pairWorkerDevice
+      tags: [users]
+      summary: Pair the signed-in worker account with this tablet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkerDevicePairInput"
+      responses:
+        "200":
+          description: Device paired; token is shown only once
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerDevicePair"
+        "403":
+          description: Worker account or pairing code is invalid
   /customer-status/{token}:
     get:
       operationId: getCustomerOrderStatus
@@ -560,6 +658,13 @@ components:
       required: true
       schema:
         type: integer
+    WorkerDeviceToken:
+      name: X-EcoClean-Worker-Device
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 64
   schemas:
     HealthStatus:
       type: object
@@ -701,6 +806,54 @@ components:
       properties:
         workerCount: { type: integer, enum: [1, 2] }
         partnerName: { type: ["string", "null"], maxLength: 120 }
+    WorkerTeamMember:
+      type: object
+      required: [id, email, displayName, status, deviceBound, deviceName, pairingExpiresAt]
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        displayName: { type: string }
+        status: { type: string, enum: [ACTIVO, INVITADO] }
+        deviceBound: { type: boolean }
+        deviceName: { type: ["string", "null"] }
+        pairingExpiresAt: { type: ["string", "null"], format: date-time }
+    WorkerInvitationInput:
+      type: object
+      required: [email, firstName, lastName]
+      properties:
+        email: { type: string, format: email }
+        firstName: { type: string, minLength: 1, maxLength: 80 }
+        lastName: { type: string, minLength: 1, maxLength: 80 }
+    WorkerInvitation:
+      type: object
+      required: [id, email, displayName, invitationUrl, pairingCode, pairingUrl, expiresAt]
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        displayName: { type: string }
+        invitationUrl: { type: string, format: uri }
+        pairingCode: { type: string }
+        pairingUrl: { type: string, format: uri }
+        expiresAt: { type: string, format: date-time }
+    WorkerPairingLink:
+      type: object
+      required: [pairingCode, pairingUrl, expiresAt]
+      properties:
+        pairingCode: { type: string }
+        pairingUrl: { type: string, format: uri }
+        expiresAt: { type: string, format: date-time }
+    WorkerDevicePairInput:
+      type: object
+      required: [pairingCode, deviceName]
+      properties:
+        pairingCode: { type: string, minLength: 8, maxLength: 24 }
+        deviceName: { type: string, minLength: 2, maxLength: 80 }
+    WorkerDevicePair:
+      type: object
+      required: [deviceToken, deviceName]
+      properties:
+        deviceToken: { type: string, minLength: 64 }
+        deviceName: { type: string }
     CurrentUser:
       type: object
       required: [id, displayName, role]

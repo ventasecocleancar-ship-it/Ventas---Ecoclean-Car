@@ -1,5 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { Router, type IRouter, type Request } from "express";
 import { clerkClient, getAuth } from "@clerk/express";
 import {
@@ -13,6 +13,11 @@ import {
   UpdateOrderBody,
   UpdateOrderStatusBody,
   UpdateNotificationSettingsBody,
+  CreateWorkerInvitationBody,
+  PairWorkerDeviceBody,
+  GetWorkerTeamResponse,
+  RegenerateWorkerPairingLinkParams,
+  RevokeWorkerDeviceParams,
 } from "@workspace/api-zod";
 import { db } from "@workspace/db";
 import {
@@ -20,6 +25,7 @@ import {
   orderBarcode,
   sendBackupServiceCompletedNotification,
   sendOrderReceipt,
+  sendWorkerStageNotification,
 } from "../lib/order-receipt";
 import { calculateOrderDiscount, recalculateOrderDiscount } from "../lib/order-pricing";
 import {
@@ -30,6 +36,9 @@ import {
   managementSettings,
   orders,
   services,
+  workerDeviceBindings,
+  workerPairingCodes,
+  workerStatusNotifications,
   type AuditEvent,
   type Order,
 } from "@workspace/db/schema";
@@ -272,6 +281,111 @@ function trackingTokenHash(token: string) {
 function newTrackingToken() {
   const token = randomBytes(32).toString("hex");
   return { token, hash: trackingTokenHash(token) };
+}
+
+function workerPortalOrigin(req: Request) {
+  const configuredOrigin = process.env.PUBLIC_APP_URL?.trim();
+  const rawHost = req.headers["x-forwarded-host"] ?? req.get("host") ?? "";
+  const host = (Array.isArray(rawHost) ? rawHost[0] : rawHost).split(",")[0]?.trim() ?? "";
+  const forwardedProtocol = req.headers["x-forwarded-proto"];
+  const protocol = (Array.isArray(forwardedProtocol) ? forwardedProtocol[0] : forwardedProtocol)
+    ?.split(",")[0]?.trim() || req.protocol;
+  const origin = configuredOrigin ? new URL(configuredOrigin) : new URL(`${protocol}://${host}`);
+  const hostname = origin.hostname.toLowerCase();
+  const knownHost = hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".replit.dev") || hostname.endsWith(".replit.app");
+  if (!["https:", "http:"].includes(origin.protocol) || origin.username || origin.password || (!configuredOrigin && !knownHost)) {
+    throw new Error("No se pudo determinar la URL pública del portal del trabajador");
+  }
+  return origin;
+}
+
+function workerPairingUrl(req: Request, code: string) {
+  const origin = workerPortalOrigin(req);
+  const url = new URL("/ecoclean-worker/pair", origin);
+  url.searchParams.set("code", code);
+  return url.toString();
+}
+
+async function createWorkerPairingLink(
+  req: Request,
+  email: string,
+  invitationId: string,
+  createdBy: string,
+) {
+  const code = randomBytes(6).toString("hex").toUpperCase();
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  await db.insert(workerPairingCodes).values({
+    email: email.toLowerCase(),
+    invitationId,
+    codeHash: createHash("sha256").update(code).digest("hex"),
+    createdBy,
+    expiresAt,
+  });
+  return {
+    pairingCode: code,
+    pairingUrl: workerPairingUrl(req, code),
+    expiresAt: expiresAt.toISOString(),
+  };
+}
+
+async function requireWorkerDevice(req: Request, res: Parameters<Parameters<IRouter["get"]>[1]>[1]) {
+  const actor = requestActors.get(req);
+  const token = req.get("X-EcoClean-Worker-Device") ?? "";
+  if (!actor || actor.role !== "OPERADOR" || !/^[a-f0-9]{64}$/i.test(token)) {
+    res.status(403).json({ error: "Vincula esta tablet antes de acceder a las órdenes" });
+    return null;
+  }
+  const [binding] = await db.select().from(workerDeviceBindings)
+    .where(and(eq(workerDeviceBindings.userId, actor.userId), isNull(workerDeviceBindings.revokedAt)))
+    .limit(1);
+  const suppliedHash = Buffer.from(createHash("sha256").update(token).digest("hex"));
+  const savedHash = Buffer.from(binding?.deviceTokenHash ?? "");
+  if (!binding || suppliedHash.length !== savedHash.length || !timingSafeEqual(suppliedHash, savedHash)) {
+    res.status(403).json({ error: "Esta tablet no está autorizada. Solicita un nuevo enlace al supervisor." });
+    return null;
+  }
+  return actor;
+}
+
+async function notifyCustomerOfWorkerStage(
+  order: Order,
+  stage: "TRABAJANDO" | "FINALIZADO",
+  actor: string,
+  req: Request,
+) {
+  if (!order.customerEmail) return;
+  const [claim] = await db.insert(workerStatusNotifications).values({
+    orderId: order.id,
+    stage,
+    status: "ENVIANDO",
+    attempts: 1,
+  }).onConflictDoNothing().returning();
+  if (!claim) return;
+
+  const token = newTrackingToken();
+  try {
+    await db.insert(customerStatusTokens).values({
+      orderId: order.id,
+      tokenHash: token.hash,
+      expiresAt: trackingTokenExpiresAt(),
+    });
+    await db.update(orders).set({ customerStatusTokenHash: token.hash }).where(eq(orders.id, order.id));
+    await sendWorkerStageNotification(order, stage, customerStatusUrl(req, token.token));
+    await db.update(workerStatusNotifications).set({
+      status: "ENVIADO",
+      sentAt: new Date(),
+      updatedAt: new Date(),
+    }).where(eq(workerStatusNotifications.id, claim.id));
+    await addAudit(actor, "AVISO_ESTADO_CLIENTE_ENVIADO", `Aviso ${stage} enviado para la orden ${orderNumber(order.id)}`, order.id);
+  } catch (error) {
+    req.log.error({ orderId: order.id, stage, err: error }, "Worker stage notification failed");
+    await db.update(workerStatusNotifications).set({
+      status: "FALLIDO",
+      lastError: "No se pudo enviar el aviso por correo",
+      updatedAt: new Date(),
+    }).where(eq(workerStatusNotifications.id, claim.id));
+    await addAudit(actor, "AVISO_ESTADO_CLIENTE_FALLIDO", `Falló el aviso ${stage} para la orden ${orderNumber(order.id)}`, order.id, "WARNING");
+  }
 }
 
 const CUSTOMER_TRACKING_LINK_TTL_DAYS = 30;
@@ -611,12 +725,24 @@ router.use(async (req, res, next): Promise<void> => {
   }
 
   requestActors.set(req, actor);
-  if (req.path.startsWith("/worker/")) {
-    if (!["ADMIN", "SUPERVISOR", "OPERADOR"].includes(actor.role)) {
-      res.status(403).json({ error: "Tu rol no tiene acceso a la tablet del trabajador" });
-      return;
-    }
-  } else if (actor.role === "OPERADOR") {
+  const supervisorTools = req.path === "/worker/team" ||
+    req.path.startsWith("/worker/team/") ||
+    req.path === "/worker/invitations";
+  const workerPairing = req.path === "/worker/device/pair";
+  const workerOperations = req.path === "/worker/orders" || req.path.startsWith("/worker/orders/");
+  if (supervisorTools && !["ADMIN", "SUPERVISOR"].includes(actor.role)) {
+    res.status(403).json({ error: "Solo ADMIN o SUPERVISOR puede gestionar trabajadores" });
+    return;
+  }
+  if (workerPairing && actor.role !== "OPERADOR") {
+    res.status(403).json({ error: "El emparejamiento es exclusivo de una cuenta OPERADOR invitada" });
+    return;
+  }
+  if (workerOperations && actor.role !== "OPERADOR") {
+    res.status(403).json({ error: "Solo una cuenta OPERADOR puede usar el portal del trabajador" });
+    return;
+  }
+  if (actor.role === "OPERADOR" && req.path !== "/me" && !workerPairing && !workerOperations) {
     res.status(403).json({ error: "La cuenta de operador solo puede acceder a la tablet del trabajador" });
     return;
   }
@@ -1094,21 +1220,242 @@ router.post("/orders", async (req, res) => {
   res.status(201).json(serializeOrder(responseOrder));
 });
 
-router.get("/worker/orders", async (_req, res) => {
+router.get("/worker/team", async (req, res): Promise<void> => {
+  const actor = requestActors.get(req);
+  if (!actor || !["ADMIN", "SUPERVISOR"].includes(actor.role)) {
+    res.status(403).json({ error: "Solo ADMIN o SUPERVISOR puede gestionar trabajadores" });
+    return;
+  }
+  try {
+    const [users, invitations, activeBindings, activePairingCodes] = await Promise.all([
+      clerkClient.users.getUserList({ limit: 500, orderBy: "-created_at" }),
+      clerkClient.invitations.getInvitationList({ limit: 100, status: "pending", orderBy: "-created_at" }),
+      db.select().from(workerDeviceBindings).where(isNull(workerDeviceBindings.revokedAt)),
+      db.select().from(workerPairingCodes).where(and(isNull(workerPairingCodes.usedAt), gt(workerPairingCodes.expiresAt, new Date()))),
+    ]);
+    const devicesByUser = new Map(activeBindings.map((binding) => [binding.userId, binding]));
+    const pairingByEmail = new Map(activePairingCodes.map((code) => [code.email.toLowerCase(), code]));
+    const workers = users.data
+      .filter((user) => userRole(user.publicMetadata) === "OPERADOR")
+      .map((user) => {
+        const email = primaryEmail(user).toLowerCase();
+        const device = devicesByUser.get(user.id);
+        return {
+          id: user.id,
+          email,
+          displayName: [user.firstName, user.lastName].filter(Boolean).join(" ") || email,
+          status: "ACTIVO" as const,
+          deviceBound: Boolean(device),
+          deviceName: device?.deviceName ?? null,
+          pairingExpiresAt: pairingByEmail.get(email)?.expiresAt.toISOString() ?? null,
+        };
+      });
+    const knownEmails = new Set(workers.map((worker) => worker.email));
+    const pending = invitations.data
+      .filter((invitation) => userRole(invitation.publicMetadata) === "OPERADOR" && !knownEmails.has(invitation.emailAddress.toLowerCase()))
+      .map((invitation) => {
+        const email = invitation.emailAddress.toLowerCase();
+        const pairing = pairingByEmail.get(email);
+        return {
+          id: invitation.id,
+          email,
+          displayName: [invitation.publicMetadata?.firstName, invitation.publicMetadata?.lastName]
+            .filter((part): part is string => typeof part === "string" && part.length > 0).join(" ") || email,
+          status: "INVITADO" as const,
+          deviceBound: false,
+          deviceName: null,
+          pairingExpiresAt: pairing?.expiresAt.toISOString() ?? null,
+        };
+      });
+    res.json(GetWorkerTeamResponse.parse([...workers, ...pending]));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not load worker team");
+    res.status(503).json({ error: "No se pudo cargar el equipo de trabajadores" });
+  }
+});
+
+router.post("/worker/invitations", async (req, res): Promise<void> => {
+  const actor = requestActors.get(req);
+  if (!actor || !["ADMIN", "SUPERVISOR"].includes(actor.role)) {
+    res.status(403).json({ error: "Solo ADMIN o SUPERVISOR puede invitar trabajadores" });
+    return;
+  }
+  const parsed = CreateWorkerInvitationBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const input = parsed.data;
+  const email = input.email.toLowerCase().trim();
+  try {
+    const [existingUser] = await clerkClient.users.getUserList({ emailAddress: [email], limit: 1 }).then((result) => result.data);
+    if (existingUser) {
+      res.status(409).json({ error: "Ese correo ya tiene una cuenta; genera un enlace de tablet desde la lista de trabajadores." });
+      return;
+    }
+    const invitation = await clerkClient.invitations.createInvitation({
+      emailAddress: email,
+      notify: true,
+      publicMetadata: {
+        role: "OPERADOR",
+        firstName: input.firstName.trim(),
+        lastName: input.lastName.trim(),
+      },
+      redirectUrl: new URL("/ecoclean-worker/", workerPortalOrigin(req)).toString(),
+    });
+    const pairing = await createWorkerPairingLink(req, email, invitation.id, actor.userId);
+    await addAudit(actor.userId, "TRABAJADOR_INVITADO", `Invitación OPERADOR creada para ${email}`);
+    res.status(201).json({
+      id: invitation.id,
+      email,
+      displayName: `${input.firstName.trim()} ${input.lastName.trim()}`,
+      invitationUrl: invitation.url,
+      ...pairing,
+    });
+  } catch (error) {
+    req.log.error({ err: error }, "Could not invite worker");
+    res.status(400).json({ error: "No se pudo crear la invitación. Verifica el correo y que no exista otra invitación pendiente." });
+  }
+});
+
+router.post("/worker/team/:userId/pairing-code", async (req, res): Promise<void> => {
+  const actor = requestActors.get(req);
+  const params = RegenerateWorkerPairingLinkParams.safeParse(req.params);
+  if (!actor || !["ADMIN", "SUPERVISOR"].includes(actor.role)) {
+    res.status(403).json({ error: "Solo ADMIN o SUPERVISOR puede generar enlaces" });
+    return;
+  }
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  try {
+    const user = await clerkClient.users.getUser(params.data.userId);
+    if (userRole(user.publicMetadata) !== "OPERADOR") {
+      res.status(404).json({ error: "Trabajador no encontrado" });
+      return;
+    }
+    const email = primaryEmail(user).toLowerCase();
+    const now = new Date();
+    await db.update(workerPairingCodes).set({ usedAt: now })
+      .where(and(eq(workerPairingCodes.email, email), isNull(workerPairingCodes.usedAt)));
+    await db.update(workerDeviceBindings).set({ revokedAt: now, updatedAt: now })
+      .where(and(eq(workerDeviceBindings.userId, user.id), isNull(workerDeviceBindings.revokedAt)));
+    const pairing = await createWorkerPairingLink(req, email, `existing:${user.id}:${Date.now()}`, actor.userId);
+    await addAudit(actor.userId, "ENLACE_TABLET_REGENERADO", `Enlace de tablet regenerado para ${email}`, undefined, "WARNING");
+    res.json(pairing);
+  } catch (error) {
+    req.log.error({ err: error }, "Could not regenerate worker pairing link");
+    res.status(404).json({ error: "Trabajador no encontrado" });
+  }
+});
+
+router.delete("/worker/team/:userId/device", async (req, res): Promise<void> => {
+  const actor = requestActors.get(req);
+  const params = RevokeWorkerDeviceParams.safeParse(req.params);
+  if (!actor || !["ADMIN", "SUPERVISOR"].includes(actor.role)) {
+    res.status(403).json({ error: "Solo ADMIN o SUPERVISOR puede revocar tablets" });
+    return;
+  }
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const now = new Date();
+  const [revoked] = await db.update(workerDeviceBindings).set({ revokedAt: now, updatedAt: now })
+    .where(and(eq(workerDeviceBindings.userId, params.data.userId), isNull(workerDeviceBindings.revokedAt)))
+    .returning();
+  if (!revoked) {
+    res.status(404).json({ error: "No hay una tablet activa para ese trabajador" });
+    return;
+  }
+  const user = await clerkClient.users.getUser(params.data.userId);
+  const email = primaryEmail(user).toLowerCase();
+  await db.update(workerPairingCodes).set({ usedAt: now })
+    .where(and(eq(workerPairingCodes.email, email), isNull(workerPairingCodes.usedAt)));
+  await addAudit(actor.userId, "TABLET_TRABAJADOR_REVOCADA", `Tablet revocada para ${email}`, undefined, "WARNING");
+  res.json({
+    id: user.id,
+    email,
+    displayName: [user.firstName, user.lastName].filter(Boolean).join(" ") || email,
+    status: "ACTIVO",
+    deviceBound: false,
+    deviceName: null,
+    pairingExpiresAt: null,
+  });
+});
+
+router.post("/worker/device/pair", async (req, res): Promise<void> => {
+  const actor = requestActors.get(req);
+  const input = PairWorkerDeviceBody.safeParse(req.body);
+  if (!actor || actor.role !== "OPERADOR") {
+    res.status(403).json({ error: "El emparejamiento requiere una cuenta de trabajador invitada" });
+    return;
+  }
+  if (!input.success) {
+    res.status(400).json({ error: input.error.message });
+    return;
+  }
+  const authUserId = getAuth(req).userId;
+  if (!authUserId) {
+    res.status(401).json({ error: "Inicia sesión con la cuenta invitada del trabajador" });
+    return;
+  }
+  const user = await clerkClient.users.getUser(authUserId);
+  const email = primaryEmail(user).toLowerCase();
+  const codeHash = createHash("sha256").update(input.data.pairingCode.trim().toUpperCase()).digest("hex");
+  const now = new Date();
+  const [pairing] = await db.update(workerPairingCodes).set({ usedAt: now })
+    .where(and(
+      eq(workerPairingCodes.codeHash, codeHash),
+      eq(workerPairingCodes.email, email),
+      isNull(workerPairingCodes.usedAt),
+      gt(workerPairingCodes.expiresAt, now),
+    )).returning();
+  if (!pairing) {
+    res.status(403).json({ error: "El enlace venció, ya se usó o pertenece a otra cuenta" });
+    return;
+  }
+  const deviceToken = randomBytes(32).toString("hex");
+  const [binding] = await db.insert(workerDeviceBindings).values({
+    userId: actor.userId,
+    deviceTokenHash: createHash("sha256").update(deviceToken).digest("hex"),
+    deviceName: input.data.deviceName.trim(),
+    boundAt: now,
+    revokedAt: null,
+    updatedAt: now,
+  }).onConflictDoUpdate({
+    target: workerDeviceBindings.userId,
+    set: {
+      deviceTokenHash: createHash("sha256").update(deviceToken).digest("hex"),
+      deviceName: input.data.deviceName.trim(),
+      boundAt: now,
+      revokedAt: null,
+      updatedAt: now,
+    },
+  }).returning();
+  await addAudit(actor.userId, "TABLET_TRABAJADOR_VINCULADA", `Tablet autorizada para ${email}: ${binding.deviceName}`);
+  res.json({ deviceToken, deviceName: binding.deviceName });
+});
+
+router.get("/worker/orders", async (req, res): Promise<void> => {
+  const actor = await requireWorkerDevice(req, res);
+  if (!actor) return;
+  const recentFinishCutoff = new Date(Date.now() - 12 * 60 * 60 * 1000);
   const rows = await db
     .select()
     .from(orders)
-    .where(inArray(orders.status, ["INGRESADO", "EN_SERVICIO"]))
+    .where(or(
+      inArray(orders.status, ["INGRESADO", "EN_SERVICIO"]),
+      and(eq(orders.status, "LISTO"), gt(orders.serviceFinishedAt, recentFinishCutoff)),
+    ))
     .orderBy(asc(orders.createdAt));
   res.json(rows.map(serializeWorkerOrder));
 });
 
 router.post("/worker/orders/:id/start", async (req, res) => {
-  const actor = requestActors.get(req);
-  if (!actor) {
-    res.status(401).json({ error: "Inicia sesión para comenzar el servicio" });
-    return;
-  }
+  const actor = await requireWorkerDevice(req, res);
+  if (!actor) return;
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0) {
     res.status(404).json({ error: "Orden no encontrada" });
@@ -1150,15 +1497,13 @@ router.post("/worker/orders/:id/start", async (req, res) => {
     `Orden ${orderNumber(id)} iniciada por ${input.workerCount} colaborador${input.workerCount === 1 ? "" : "es"}`,
     id,
   );
+  await notifyCustomerOfWorkerStage(started, "TRABAJANDO", actor.userId, req);
   res.json(serializeWorkerOrder(started));
 });
 
 router.post("/worker/orders/:id/finish", async (req, res) => {
-  const actor = requestActors.get(req);
-  if (!actor) {
-    res.status(401).json({ error: "Inicia sesión para finalizar el servicio" });
-    return;
-  }
+  const actor = await requireWorkerDevice(req, res);
+  if (!actor) return;
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0) {
     res.status(404).json({ error: "Orden no encontrada" });
@@ -1196,6 +1541,7 @@ router.post("/worker/orders/:id/finish", async (req, res) => {
     `Orden ${orderNumber(id)} finalizada${duration === null ? "" : ` en ${duration} minutos`}`,
     id,
   );
+  await notifyCustomerOfWorkerStage(finished, "FINALIZADO", actor.userId, req);
   const responseOrder = await deliverBackupNotification(id, actor.userId, req) ?? finished;
   res.json(serializeWorkerOrder(responseOrder));
 });
@@ -1662,6 +2008,13 @@ router.delete("/users/:id", async (req, res) => {
   }
 
   try {
+    const user = await clerkClient.users.getUser(userId);
+    const email = primaryEmail(user).toLowerCase();
+    const now = new Date();
+    await db.update(workerDeviceBindings).set({ revokedAt: now, updatedAt: now })
+      .where(and(eq(workerDeviceBindings.userId, userId), isNull(workerDeviceBindings.revokedAt)));
+    await db.update(workerPairingCodes).set({ usedAt: now })
+      .where(and(eq(workerPairingCodes.email, email), isNull(workerPairingCodes.usedAt)));
     await clerkClient.users.deleteUser(userId);
     await addAudit(admin.userId, "USUARIO_ELIMINADO", `Acceso ${userId} eliminado por el administrador`, undefined, "WARNING");
     res.status(204).send();

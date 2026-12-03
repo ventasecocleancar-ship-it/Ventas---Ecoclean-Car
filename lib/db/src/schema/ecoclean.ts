@@ -8,6 +8,7 @@ import {
   timestamp,
   boolean,
   jsonb,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 
@@ -90,6 +91,40 @@ export const customerStatusTokens = pgTable("ecoclean_customer_status_tokens", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp("expires_at", { withTimezone: true }),
 });
+
+export const workerPairingCodes = pgTable("ecoclean_worker_pairing_codes", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  invitationId: text("invitation_id").notNull(),
+  codeHash: text("code_hash").notNull().unique(),
+  createdBy: text("created_by").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const workerDeviceBindings = pgTable("ecoclean_worker_device_bindings", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull().unique(),
+  deviceTokenHash: text("device_token_hash").notNull(),
+  deviceName: text("device_name").notNull(),
+  boundAt: timestamp("bound_at", { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const workerStatusNotifications = pgTable("ecoclean_worker_status_notifications", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id").notNull().references(() => orders.id),
+  stage: text("stage").notNull(),
+  status: text("status").notNull().default("ENVIANDO"),
+  attempts: integer("attempts").notNull().default(1),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("ecoclean_worker_status_notification_order_stage").on(table.orderId, table.stage)]);
 
 export const notificationSettings = pgTable("ecoclean_notification_settings", {
   id: integer("id").primaryKey().default(1),

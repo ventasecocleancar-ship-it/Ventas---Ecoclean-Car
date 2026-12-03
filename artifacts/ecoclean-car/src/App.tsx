@@ -7,7 +7,7 @@ import {
   Activity, ArrowLeft, ArrowRight, Bell, Boxes, CarFront, Check, ChevronRight, FileSpreadsheet,
   CircleDollarSign, ClipboardCheck, Clock3, Copy, Droplets, ExternalLink, FileClock, Filter, Gauge,
   LayoutDashboard, Mail, Menu, MoreHorizontal, PanelLeft, Pencil, Plus, Printer, ReceiptText,
-  RefreshCw, ScanLine, Search, Settings2, ShieldCheck, Sparkles, Timer, Trash2, UserPlus, WalletCards, Wrench, X,
+  RefreshCw, ScanLine, Search, Settings2, ShieldCheck, Sparkles, Timer, Trash2, UserPlus, UsersRound, WalletCards, X,
 } from 'lucide-react';
 import { Link, Redirect, Route, Switch, useLocation, useParams, Router as WouterRouter } from 'wouter';
 import {
@@ -19,7 +19,7 @@ import {
   useGetOrderByBarcode, useGetNotificationSettings, useInviteUser, useRecordPayment, useSendBackupNotification, useSendOrderReceipt, useUpdateNotificationSettings, useUpdateOrder, useUpdateOrderStatus,
   useUpdateService, type UserAccount, UserRole,
 } from '@workspace/api-client-react';
-import { WorkerTabletPage } from '@/pages/WorkerTabletPage';
+import { WorkerManagementPage } from '@/pages/WorkerManagementPage';
 import { CustomerStatusPage } from '@/pages/CustomerStatusPage';
 import { AdminReportsPage } from '@/pages/AdminReportsPage';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -225,8 +225,9 @@ function PortalGuard({ children }: { children: ReactNode }) {
   return <><Show when="signed-in">
     {currentUser.isLoading ? <div className="app-grid flex min-h-[60vh] items-center justify-center"><p className="rounded-2xl bg-[#faf8f0] px-5 py-4 text-sm font-semibold text-[#668279]">Verificando permisos…</p></div>
       : currentUser.isError || !currentUser.data ? <div role="alert" className="m-6 rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">No pudimos validar tu acceso. Actualiza la página o vuelve a ingresar.</div>
-        : currentUser.data.role === UserRole.OPERADOR && location !== '/worker' ? <Redirect to="/worker" />
+          : currentUser.data.role === UserRole.OPERADOR && location !== '/worker' ? <Redirect to="/ecoclean-worker/" />
           : currentUser.data.role !== UserRole.ADMIN && (location === '/dashboard' || location === '/reports' || location === '/audit') ? <Redirect to="/orders" />
+          : location === '/workers' && ![UserRole.ADMIN, UserRole.SUPERVISOR].includes(currentUser.data.role) ? <Redirect to="/orders" />
           : currentUser.data.role === UserRole.CAJERO && location === '/worker' ? <div className="m-6 rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">Tu cuenta no tiene acceso a la tablet del trabajador. <Link href="/dashboard" className="ml-1 underline">Volver al portal</Link></div>
           : children}
   </Show><Show when="signed-out"><Redirect to="/" /></Show></>;
@@ -238,14 +239,15 @@ function AppShell({ children }: { children: ReactNode }) {
   const currentUser = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
   const operator = currentUser.data?.role === UserRole.OPERADOR;
   const isAdmin = currentUser.data?.role === UserRole.ADMIN;
+  const canManageWorkers = isAdmin || currentUser.data?.role === UserRole.SUPERVISOR;
   const displayName = currentUser.data?.displayName ?? 'Diego Morales';
   const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'EC';
-  const nav = operator ? [{ href: '/worker', label: 'Tablet del trabajador', icon: Wrench }] : [
+  const nav = operator ? [] : [
     ...(isAdmin ? [{ href: '/dashboard', label: 'Resumen', icon: LayoutDashboard }] : []),
     { href: '/orders', label: 'Órdenes', icon: CarFront }, { href: '/services', label: 'Servicios', icon: Boxes },
+    ...(canManageWorkers ? [{ href: '/workers', label: 'Trabajadores', icon: UsersRound }] : []),
     ...(isAdmin ? [{ href: '/reports', label: 'Gestión y Excel', icon: FileSpreadsheet }] : []),
     ...(isAdmin ? [{ href: '/audit', label: 'Auditoría', icon: FileClock }] : []),
-    { href: '/worker', label: 'Tablet del trabajador', icon: Wrench },
   ];
   return <div className="min-h-[100dvh] bg-[#f3f1e8]"><aside className={`fixed inset-y-0 left-0 z-40 flex w-[244px] flex-col bg-[#173a32] px-4 py-5 text-[#fbf5e8] transition-transform lg:translate-x-0 ${mobileNav ? 'translate-x-0' : '-translate-x-full'}`}><div className="px-2"><Logo dark /></div><div className="mt-11 px-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#7eafa0]">{operator ? 'Trabajo' : 'Operación'}</div><nav className="mt-3 space-y-1">{nav.map(({ href, label, icon: Icon }) => <Link key={href} href={href} data-testid={`link-nav-${label.toLowerCase().replaceAll(' ', '-')}`} onClick={() => setMobileNav(false)} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition-colors ${location === href ? 'bg-[#f4c957] text-[#173a32]' : 'text-[#b0cdc1] hover:bg-[#244d42] hover:text-[#fbf5e8]'}`}><Icon size={18} />{label}{href === '/orders' && <span className="ml-auto rounded-md bg-[#d26445] px-1.5 py-0.5 text-[10px] text-white">4</span>}</Link>)}</nav>{!operator && <><div className="mt-9 px-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#7eafa0]">Administración</div><nav className="mt-3 space-y-1"><Link href="/settings" data-testid="link-nav-configuracion" className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold ${location === '/settings' ? 'bg-[#f4c957] text-[#173a32]' : 'text-[#b0cdc1] hover:bg-[#244d42]'}`}><Settings2 size={18} />Configuración</Link></nav></>}<div className="mt-auto rounded-2xl border border-[#31594e] bg-[#20463c] p-3"><div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-[#f4c957] text-xs font-bold text-[#173a32]">{initials}</span><div><p className="text-xs font-bold">{displayName}</p><p className="mt-0.5 text-[10px] text-[#92b8aa]">{roleLabel(currentUser.data?.role ?? UserRole.SUPERVISOR)} · Vitacura</p></div><MoreHorizontal size={16} className="ml-auto text-[#92b8aa]" /></div></div></aside>{mobileNav && <button aria-label="Cerrar menú" data-testid="button-close-mobile-nav" onClick={() => setMobileNav(false)} className="fixed inset-0 z-30 bg-[#173a32]/35 lg:hidden" /> }<div className="lg:pl-[244px]"><header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-[#dfe2d8] bg-[#f3f1e8]/90 px-5 backdrop-blur-md lg:px-9"><div className="flex items-center gap-3"><button type="button" data-testid="button-open-mobile-nav" aria-label="Abrir menú" onClick={() => setMobileNav(true)} className="rounded-lg p-2 text-[#285c4d] hover:bg-[#e7e9df] lg:hidden"><Menu size={21} /></button><div className="hidden items-center gap-2 text-xs text-[#71877e] sm:flex"><span className="h-2 w-2 rounded-full bg-[#4d9d7b]" /> Sucursal Vitacura <ChevronRight size={13} /> <span className="text-[#285c4d]">En vivo</span></div></div><div className="flex items-center gap-3"><button type="button" data-testid="button-notifications" className="relative rounded-xl border border-[#d9ded5] bg-[#f8f5eb] p-2.5 text-[#486d60] hover:bg-[#eef5ef]"><Bell size={17} /><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#d26445]" /></button><div className="hidden h-7 w-px bg-[#d9ded5] sm:block" />{clerkPubKey ? <ClerkAccountMenu displayName={displayName} initials={initials} role={currentUser.data?.role ?? UserRole.SUPERVISOR} /> : <button type="button" data-testid="button-user-menu" className="flex items-center gap-2 rounded-xl px-1 py-1 text-left"><span className="grid h-8 w-8 place-items-center rounded-full bg-[#c5dfcf] text-xs font-bold text-[#285c4d]">{initials}</span><span className="hidden text-xs font-bold text-[#285c4d] sm:block">{displayName}</span></button>}</div></header><main className="mx-auto max-w-[1480px] p-5 lg:p-9">{children}</main></div></div>;
 }
@@ -1029,7 +1031,25 @@ function TeamRow({ account, onDelete, disabled }: { account: UserAccount; onDele
 }
 
 function Router() {
-  return <ErrorBoundary resetKey={location.pathname}><Switch><Route path="/" component={HomeRoute} /><Route path="/sign-in/*?" component={clerkPubKey ? ClerkSignInPage : () => <AuthPage mode="sign-in" />} /><Route path="/sign-up/*?" component={clerkPubKey ? ClerkSignUpPage : () => <AuthPage mode="sign-up" />} /><Route path="/track/:token" component={CustomerStatusPage} /><Route path="/worker"><PortalGuard><WorkerTabletPage /></PortalGuard></Route><Route path="/dashboard"><PortalGuard><AppShell><DashboardPage /></AppShell></PortalGuard></Route><Route path="/reports"><PortalGuard><AppShell><AdminReportsPage /></AppShell></PortalGuard></Route><Route path="/orders/new"><PortalGuard><AppShell><NewOrderPage /></AppShell></PortalGuard></Route><Route path="/orders/:id"><PortalGuard><AppShell><OrderDetailPage /></AppShell></PortalGuard></Route><Route path="/orders"><PortalGuard><AppShell><OrdersPage /></AppShell></PortalGuard></Route><Route path="/services"><PortalGuard><AppShell><ServicesPage /></AppShell></PortalGuard></Route><Route path="/audit"><PortalGuard><AppShell><AuditPage /></AppShell></PortalGuard></Route><Route path="/settings"><PortalGuard><AppShell><SettingsPage /></AppShell></PortalGuard></Route><Route><Redirect to="/" /></Route></Switch></ErrorBoundary>;
+  return <ErrorBoundary resetKey={location.pathname}>
+    <Switch>
+      <Route path="/" component={HomeRoute} />
+      <Route path="/sign-in/*?" component={clerkPubKey ? ClerkSignInPage : () => <AuthPage mode="sign-in" />} />
+      <Route path="/sign-up/*?" component={clerkPubKey ? ClerkSignUpPage : () => <AuthPage mode="sign-up" />} />
+      <Route path="/track/:token" component={CustomerStatusPage} />
+      <Route path="/worker"><PortalGuard><Redirect to="/workers" /></PortalGuard></Route>
+      <Route path="/workers"><PortalGuard><AppShell><WorkerManagementPage /></AppShell></PortalGuard></Route>
+      <Route path="/dashboard"><PortalGuard><AppShell><DashboardPage /></AppShell></PortalGuard></Route>
+      <Route path="/reports"><PortalGuard><AppShell><AdminReportsPage /></AppShell></PortalGuard></Route>
+      <Route path="/orders/new"><PortalGuard><AppShell><NewOrderPage /></AppShell></PortalGuard></Route>
+      <Route path="/orders/:id"><PortalGuard><AppShell><OrderDetailPage /></AppShell></PortalGuard></Route>
+      <Route path="/orders"><PortalGuard><AppShell><OrdersPage /></AppShell></PortalGuard></Route>
+      <Route path="/services"><PortalGuard><AppShell><ServicesPage /></AppShell></PortalGuard></Route>
+      <Route path="/audit"><PortalGuard><AppShell><AuditPage /></AppShell></PortalGuard></Route>
+      <Route path="/settings"><PortalGuard><AppShell><SettingsPage /></AppShell></PortalGuard></Route>
+      <Route><Redirect to="/" /></Route>
+    </Switch>
+  </ErrorBoundary>;
 }
 
 export default function App() {

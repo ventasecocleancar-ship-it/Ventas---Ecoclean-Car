@@ -43,8 +43,14 @@ import type {
   TrackingLink,
   UserAccount,
   UserInput,
+  WorkerDevicePair,
+  WorkerDevicePairInput,
+  WorkerInvitation,
+  WorkerInvitationInput,
   WorkerOrder,
-  WorkerStartInput
+  WorkerPairingLink,
+  WorkerStartInput,
+  WorkerTeamMember
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -709,6 +715,407 @@ export const useFinishWorkerService = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getFinishWorkerServiceMutationOptions(options));
+    }
+
+export const getGetWorkerTeamUrl = () => {
+
+
+
+
+  return `/api/worker/team`
+}
+
+/**
+ * @summary List workers and tablet binding status for supervisors
+ */
+export const getWorkerTeam = async ( options?: Parameters<typeof customFetch>[1]): Promise<WorkerTeamMember[]> => {
+
+  return customFetch<WorkerTeamMember[]>(getGetWorkerTeamUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkerTeamQueryKey = () => {
+    return [
+    `/api/worker/team`
+    ] as const;
+    }
+
+
+export const getGetWorkerTeamQueryOptions = <TData = Awaited<ReturnType<typeof getWorkerTeam>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkerTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkerTeamQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkerTeam>>> = ({ signal }) => getWorkerTeam({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkerTeam>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWorkerTeamQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkerTeam>>>
+export type GetWorkerTeamQueryError = ErrorType<void>
+
+
+/**
+ * @summary List workers and tablet binding status for supervisors
+ */
+
+export function useGetWorkerTeam<TData = Awaited<ReturnType<typeof getWorkerTeam>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkerTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWorkerTeamQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateWorkerInvitationUrl = () => {
+
+
+
+
+  return `/api/worker/invitations`
+}
+
+/**
+ * @summary Invite a worker and generate a tablet pairing link
+ */
+export const createWorkerInvitation = async (workerInvitationInput: WorkerInvitationInput, options?: Parameters<typeof customFetch>[1]): Promise<WorkerInvitation> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<WorkerInvitation>(getCreateWorkerInvitationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workerInvitationInput)
+  }
+);}
+
+
+
+
+
+export const getCreateWorkerInvitationMutationKey = () => ['createWorkerInvitation'] as const;
+
+export const getCreateWorkerInvitationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWorkerInvitation>>, TError,CreateWorkerInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createWorkerInvitation>>, TError,CreateWorkerInvitationMutationVariables, TContext> => {
+
+const mutationKey = getCreateWorkerInvitationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createWorkerInvitation>>, CreateWorkerInvitationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createWorkerInvitation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateWorkerInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof createWorkerInvitation>>>
+    export type CreateWorkerInvitationMutationBody = BodyType<WorkerInvitationInput>
+    export type CreateWorkerInvitationMutationError = ErrorType<void>
+    export type CreateWorkerInvitationMutationVariables = {data: BodyType<WorkerInvitationInput>}
+
+    /**
+ * @summary Invite a worker and generate a tablet pairing link
+ */
+export const useCreateWorkerInvitation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWorkerInvitation>>, TError,CreateWorkerInvitationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createWorkerInvitation>>,
+        TError,
+        CreateWorkerInvitationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateWorkerInvitationMutationOptions(options));
+    }
+
+export const getRegenerateWorkerPairingLinkUrl = (userId: string,) => {
+
+
+
+
+  return `/api/worker/team/${userId}/pairing-code`
+}
+
+/**
+ * @summary Generate a replacement tablet pairing link
+ */
+export const regenerateWorkerPairingLink = async (userId: string, options?: Parameters<typeof customFetch>[1]): Promise<WorkerPairingLink> => {
+
+  return customFetch<WorkerPairingLink>(getRegenerateWorkerPairingLinkUrl(userId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRegenerateWorkerPairingLinkMutationKey = () => ['regenerateWorkerPairingLink'] as const;
+
+export const getRegenerateWorkerPairingLinkMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateWorkerPairingLink>>, TError,RegenerateWorkerPairingLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof regenerateWorkerPairingLink>>, TError,RegenerateWorkerPairingLinkMutationVariables, TContext> => {
+
+const mutationKey = getRegenerateWorkerPairingLinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof regenerateWorkerPairingLink>>, RegenerateWorkerPairingLinkMutationVariables> = (props) => {
+          const {userId} = props ?? {};
+
+          return  regenerateWorkerPairingLink(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegenerateWorkerPairingLinkMutationResult = NonNullable<Awaited<ReturnType<typeof regenerateWorkerPairingLink>>>
+
+    export type RegenerateWorkerPairingLinkMutationError = ErrorType<void>
+    export type RegenerateWorkerPairingLinkMutationVariables = {userId: string}
+
+    /**
+ * @summary Generate a replacement tablet pairing link
+ */
+export const useRegenerateWorkerPairingLink = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof regenerateWorkerPairingLink>>, TError,RegenerateWorkerPairingLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof regenerateWorkerPairingLink>>,
+        TError,
+        RegenerateWorkerPairingLinkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegenerateWorkerPairingLinkMutationOptions(options));
+    }
+
+export const getRevokeWorkerDeviceUrl = (userId: string,) => {
+
+
+
+
+  return `/api/worker/team/${userId}/device`
+}
+
+/**
+ * @summary Revoke a worker tablet binding
+ */
+export const revokeWorkerDevice = async (userId: string, options?: Parameters<typeof customFetch>[1]): Promise<WorkerTeamMember> => {
+
+  return customFetch<WorkerTeamMember>(getRevokeWorkerDeviceUrl(userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeWorkerDeviceMutationKey = () => ['revokeWorkerDevice'] as const;
+
+export const getRevokeWorkerDeviceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeWorkerDevice>>, TError,RevokeWorkerDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeWorkerDevice>>, TError,RevokeWorkerDeviceMutationVariables, TContext> => {
+
+const mutationKey = getRevokeWorkerDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeWorkerDevice>>, RevokeWorkerDeviceMutationVariables> = (props) => {
+          const {userId} = props ?? {};
+
+          return  revokeWorkerDevice(userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeWorkerDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof revokeWorkerDevice>>>
+
+    export type RevokeWorkerDeviceMutationError = ErrorType<unknown>
+    export type RevokeWorkerDeviceMutationVariables = {userId: string}
+
+    /**
+ * @summary Revoke a worker tablet binding
+ */
+export const useRevokeWorkerDevice = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeWorkerDevice>>, TError,RevokeWorkerDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeWorkerDevice>>,
+        TError,
+        RevokeWorkerDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeWorkerDeviceMutationOptions(options));
+    }
+
+export const getPairWorkerDeviceUrl = () => {
+
+
+
+
+  return `/api/worker/device/pair`
+}
+
+/**
+ * @summary Pair the signed-in worker account with this tablet
+ */
+export const pairWorkerDevice = async (workerDevicePairInput: WorkerDevicePairInput, options?: Parameters<typeof customFetch>[1]): Promise<WorkerDevicePair> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<WorkerDevicePair>(getPairWorkerDeviceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workerDevicePairInput)
+  }
+);}
+
+
+
+
+
+export const getPairWorkerDeviceMutationKey = () => ['pairWorkerDevice'] as const;
+
+export const getPairWorkerDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pairWorkerDevice>>, TError,PairWorkerDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pairWorkerDevice>>, TError,PairWorkerDeviceMutationVariables, TContext> => {
+
+const mutationKey = getPairWorkerDeviceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pairWorkerDevice>>, PairWorkerDeviceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  pairWorkerDevice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PairWorkerDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof pairWorkerDevice>>>
+    export type PairWorkerDeviceMutationBody = BodyType<WorkerDevicePairInput>
+    export type PairWorkerDeviceMutationError = ErrorType<void>
+    export type PairWorkerDeviceMutationVariables = {data: BodyType<WorkerDevicePairInput>}
+
+    /**
+ * @summary Pair the signed-in worker account with this tablet
+ */
+export const usePairWorkerDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pairWorkerDevice>>, TError,PairWorkerDeviceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof pairWorkerDevice>>,
+        TError,
+        PairWorkerDeviceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPairWorkerDeviceMutationOptions(options));
     }
 
 export const getGetCustomerOrderStatusUrl = (token: string,) => {

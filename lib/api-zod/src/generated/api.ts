@@ -197,6 +197,14 @@ export const GetCurrentUserResponse = zod.object({
 /**
  * @summary List orders for the worker tablet
  */
+export const getWorkerOrdersHeaderXEcoCleanWorkerDeviceMin = 64;
+
+
+
+export const GetWorkerOrdersHeader = zod.object({
+  "X-EcoClean-Worker-Device": zod.string().min(getWorkerOrdersHeaderXEcoCleanWorkerDeviceMin)
+})
+
 export const getWorkerOrdersResponseEstimatedMinutesMax = 1440;
 
 export const getWorkerOrdersResponseActualDurationMinutesMin = 0;
@@ -229,6 +237,14 @@ export const GetWorkerOrdersResponse = zod.array(GetWorkerOrdersResponseItem)
  */
 export const StartWorkerServiceParams = zod.object({
   "id": zod.coerce.number().int()
+})
+
+export const startWorkerServiceHeaderXEcoCleanWorkerDeviceMin = 64;
+
+
+
+export const StartWorkerServiceHeader = zod.object({
+  "X-EcoClean-Worker-Device": zod.string().min(startWorkerServiceHeaderXEcoCleanWorkerDeviceMin)
 })
 
 export const startWorkerServiceBodyPartnerNameMax = 120;
@@ -273,6 +289,14 @@ export const FinishWorkerServiceParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const finishWorkerServiceHeaderXEcoCleanWorkerDeviceMin = 64;
+
+
+
+export const FinishWorkerServiceHeader = zod.object({
+  "X-EcoClean-Worker-Device": zod.string().min(finishWorkerServiceHeaderXEcoCleanWorkerDeviceMin)
+})
+
 export const finishWorkerServiceResponseEstimatedMinutesMax = 1440;
 
 export const finishWorkerServiceResponseActualDurationMinutesMin = 0;
@@ -296,6 +320,105 @@ export const FinishWorkerServiceResponse = zod.object({
   "workerPartnerName": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List workers and tablet binding status for supervisors
+ */
+export const GetWorkerTeamResponseItem = zod.object({
+  "id": zod.string(),
+  "email": zod.string().email(),
+  "displayName": zod.string(),
+  "status": zod.enum(['ACTIVO', 'INVITADO']),
+  "deviceBound": zod.boolean(),
+  "deviceName": zod.string().nullable(),
+  "pairingExpiresAt": zod.coerce.date().nullable()
+})
+export const GetWorkerTeamResponse = zod.array(GetWorkerTeamResponseItem)
+
+
+/**
+ * @summary Invite a worker and generate a tablet pairing link
+ */
+export const createWorkerInvitationBodyFirstNameMax = 80;
+
+export const createWorkerInvitationBodyLastNameMax = 80;
+
+
+
+export const CreateWorkerInvitationBody = zod.object({
+  "email": zod.string().email(),
+  "firstName": zod.string().min(1).max(createWorkerInvitationBodyFirstNameMax),
+  "lastName": zod.string().min(1).max(createWorkerInvitationBodyLastNameMax)
+})
+
+export const CreateWorkerInvitationResponse = zod.object({
+  "id": zod.string(),
+  "email": zod.string().email(),
+  "displayName": zod.string(),
+  "invitationUrl": zod.string().url(),
+  "pairingCode": zod.string(),
+  "pairingUrl": zod.string().url(),
+  "expiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Generate a replacement tablet pairing link
+ */
+export const RegenerateWorkerPairingLinkParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const RegenerateWorkerPairingLinkResponse = zod.object({
+  "pairingCode": zod.string(),
+  "pairingUrl": zod.string().url(),
+  "expiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Revoke a worker tablet binding
+ */
+export const RevokeWorkerDeviceParams = zod.object({
+  "userId": zod.coerce.string()
+})
+
+export const RevokeWorkerDeviceResponse = zod.object({
+  "id": zod.string(),
+  "email": zod.string().email(),
+  "displayName": zod.string(),
+  "status": zod.enum(['ACTIVO', 'INVITADO']),
+  "deviceBound": zod.boolean(),
+  "deviceName": zod.string().nullable(),
+  "pairingExpiresAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Pair the signed-in worker account with this tablet
+ */
+export const pairWorkerDeviceBodyPairingCodeMin = 8;
+export const pairWorkerDeviceBodyPairingCodeMax = 24;
+
+export const pairWorkerDeviceBodyDeviceNameMin = 2;
+export const pairWorkerDeviceBodyDeviceNameMax = 80;
+
+
+
+export const PairWorkerDeviceBody = zod.object({
+  "pairingCode": zod.string().min(pairWorkerDeviceBodyPairingCodeMin).max(pairWorkerDeviceBodyPairingCodeMax),
+  "deviceName": zod.string().min(pairWorkerDeviceBodyDeviceNameMin).max(pairWorkerDeviceBodyDeviceNameMax)
+})
+
+export const pairWorkerDeviceResponseDeviceTokenMin = 64;
+
+
+
+export const PairWorkerDeviceResponse = zod.object({
+  "deviceToken": zod.string().min(pairWorkerDeviceResponseDeviceTokenMin),
+  "deviceName": zod.string()
 })
 
 
