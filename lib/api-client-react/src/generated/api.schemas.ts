@@ -301,6 +301,14 @@ export interface WorkerStartInput {
   partnerName: string | null;
 }
 
+export interface WorkerPartnerInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  partnerName: string;
+}
+
 export type WorkerTeamMemberStatus = typeof WorkerTeamMemberStatus[keyof typeof WorkerTeamMemberStatus];
 
 

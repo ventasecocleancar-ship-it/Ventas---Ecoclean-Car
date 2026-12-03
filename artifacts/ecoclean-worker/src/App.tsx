@@ -5,6 +5,7 @@ import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import {
   getGetCurrentUserQueryKey,
+  useAddWorkerPartner,
   useFinishWorkerService,
   useGetCurrentUser,
   useGetWorkerOrders,
@@ -323,7 +324,7 @@ function DeniedPage() {
         <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-[#f4e7d9] text-[#925a35]"><ShieldCheck size={30} /></div>
         <p className="mt-7 font-mono-ui text-[10px] font-bold uppercase tracking-[.18em] text-[#879185]">Acceso restringido</p>
         <h1 className="mt-3 text-3xl font-bold tracking-[-.05em] text-[#203c34]">Este portal es solo para operadores.</h1>
-        <p className="mt-4 leading-7 text-[#687c73]">La cuenta actual no tiene el rol de trabajador necesario para operar este tablet. Contacta a tu supervisor si crees que es un error.</p>
+        <p className="mt-4 leading-7 text-[#687c73]">Este tablet solo acepta una cuenta <strong>OPERADOR</strong>. Si entraste como supervisor o administrador, cierra sesión e inicia con el correo del trabajador; si aún no tiene acceso, el supervisor debe invitarlo desde la sección Trabajadores.</p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Link href="/" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#cfdbd3] px-5 font-semibold text-[#315e50] no-underline hover:bg-[#f1f4eb]" data-testid="link-denied-home">Volver al inicio</Link>
           <button type="button" disabled={busy || !auth.isLoaded} onClick={async () => { setBusy(true); await signOut({ redirectUrl: basePath || '/' }); }} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#315e50] px-5 font-bold text-white disabled:opacity-60" data-testid="button-denied-signout">{busy ? <LoaderCircle size={17} className="animate-spin" /> : <LogOut size={17} />} Cerrar sesión</button>
@@ -451,16 +452,19 @@ function OrderCard({
   order,
   now,
   onStart,
+  onAddPartner,
   onFinish,
   busy,
 }: {
   order: WorkerOrder;
   now: number;
   onStart: (id: number, workerCount: 1 | 2, partnerName: string | null) => void;
+  onAddPartner: (id: number, partnerName: string) => void;
   onFinish: (id: number) => void;
   busy: boolean;
 }) {
   const [showStartForm, setShowStartForm] = useState(false);
+  const [showPartnerForm, setShowPartnerForm] = useState(false);
   const [workerCount, setWorkerCount] = useState<1 | 2>(order.workerCount === 2 ? 2 : 1);
   const [partnerName, setPartnerName] = useState(order.workerPartnerName ?? '');
   const isWaiting = order.status === 'INGRESADO';
@@ -507,7 +511,7 @@ function OrderCard({
         </div>
         <div className="flex shrink-0 flex-col gap-2 lg:w-[210px]">
           {isWaiting && !showStartForm && <button type="button" onClick={() => setShowStartForm(true)} disabled={busy} data-testid={`button-start-${order.id}`} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#315e50] px-5 font-bold text-white transition hover:bg-[#24483d] disabled:opacity-55"><Play size={17} fill="currentColor" />Iniciar servicio</button>}
-          {isActive && <button type="button" onClick={() => onFinish(order.id)} disabled={busy} data-testid={`button-finish-${order.id}`} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#d8e9b2] px-5 font-bold text-[#2c4c3c] transition hover:bg-[#cbe19a] disabled:opacity-55">{busy ? <LoaderCircle size={18} className="animate-spin" /> : <Check size={18} />}Finalizar servicio</button>}
+          {isActive && <><button type="button" onClick={() => setShowPartnerForm((shown) => !shown)} disabled={busy || order.workerCount === 2} data-testid={`button-add-partner-${order.id}`} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#cfdbd3] bg-white px-4 text-sm font-bold text-[#315e50] transition hover:bg-[#edf2e8] disabled:cursor-not-allowed disabled:opacity-55"><Users size={17} />{order.workerCount === 2 ? 'Equipo completo' : 'Agregar ayudante'}</button><button type="button" onClick={() => onFinish(order.id)} disabled={busy} data-testid={`button-finish-${order.id}`} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#d8e9b2] px-5 font-bold text-[#2c4c3c] transition hover:bg-[#cbe19a] disabled:opacity-55">{busy ? <LoaderCircle size={18} className="animate-spin" /> : <Check size={18} />}Finalizar servicio</button></>}
           {isFinished && <div className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[#dbe3d8] px-4 text-sm font-semibold text-[#718178]"><CheckCircle2 size={17} />Listo</div>}
           {isWaiting && showStartForm && (
             <form onSubmit={(event) => { event.preventDefault(); onStart(order.id, workerCount, workerCount === 2 ? partnerName.trim() || null : null); }} className="rounded-xl border border-[#dbe3d8] bg-[#f8f8f0] p-3">
@@ -517,6 +521,14 @@ function OrderCard({
               </div>
               {workerCount === 2 && <input value={partnerName} onChange={(event) => setPartnerName(event.target.value)} maxLength={120} placeholder="Nombre del compañero" aria-label="Nombre del compañero" data-testid={`input-partner-name-${order.id}`} className="mt-2 min-h-10 w-full rounded-lg border border-[#d5ded3] bg-white px-3 text-sm text-[#203c34] placeholder:text-[#9ba79d]" />}
               <button type="submit" disabled={busy || (workerCount === 2 && !partnerName.trim())} data-testid={`button-confirm-start-${order.id}`} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#315e50] text-sm font-bold text-white disabled:opacity-50"><Play size={15} fill="currentColor" />Confirmar inicio</button>
+            </form>
+          )}
+          {isActive && showPartnerForm && order.workerCount !== 2 && (
+            <form onSubmit={(event) => { event.preventDefault(); onAddPartner(order.id, partnerName.trim()); }} className="rounded-xl border border-[#dbe3d8] bg-[#f8f8f0] p-3">
+              <div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold text-[#315e50]">Sumar colaborador</p><button type="button" aria-label="Cerrar" onClick={() => setShowPartnerForm(false)} className="grid size-8 place-items-center rounded-lg text-[#77877d] hover:bg-[#e8ede4]" data-testid={`button-cancel-add-partner-${order.id}`}><X size={16} /></button></div>
+              <input value={partnerName} onChange={(event) => setPartnerName(event.target.value)} maxLength={120} placeholder="Nombre del compañero" aria-label="Nombre del compañero" data-testid={`input-add-partner-${order.id}`} className="min-h-10 w-full rounded-lg border border-[#d5ded3] bg-white px-3 text-sm text-[#203c34] placeholder:text-[#9ba79d]" />
+              <p className="mt-2 text-xs leading-5 text-[#758579]">La hora estimada se actualizará según el tiempo que falta.</p>
+              <button type="submit" disabled={busy || !partnerName.trim()} data-testid={`button-confirm-add-partner-${order.id}`} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#315e50] text-sm font-bold text-white disabled:opacity-50"><Users size={15} />Agregar y recalcular</button>
             </form>
           )}
         </div>
@@ -575,6 +587,7 @@ function WorkerQueue() {
   const client = useQueryClient();
   const startService = useStartWorkerService({ request });
   const finishService = useFinishWorkerService({ request });
+  const addPartner = useAddWorkerPartner({ request });
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(interval);
@@ -604,7 +617,17 @@ function WorkerQueue() {
       },
     );
   };
-  const mutationBusy = startService.isPending || finishService.isPending;
+  const addHelper = (id: number, partnerName: string) => {
+    setMutationError('');
+    addPartner.mutate(
+      { id, data: { partnerName } },
+      {
+        onSuccess: () => client.invalidateQueries({ queryKey: orderQueryKey }),
+        onError: () => setMutationError('No se pudo agregar al ayudante. La cola se actualizará para comprobar el estado.'),
+      },
+    );
+  };
+  const mutationBusy = startService.isPending || finishService.isPending || addPartner.isPending;
   const signOutAndClear = async () => {
     client.clear();
     await signOut({ redirectUrl: basePath || '/' });
@@ -657,9 +680,9 @@ function WorkerQueue() {
           <EmptyQueue />
         ) : (
           <div className="space-y-9">
-            {active.length > 0 && <section aria-labelledby="active-heading"><div className="mb-4 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl bg-[#dce9c8] text-[#537044]"><Activity size={18} /></div><div><h2 id="active-heading" className="text-lg font-bold tracking-[-.025em]">En curso</h2><p className="text-xs text-[#849186]">El cronómetro corre en tiempo real</p></div><span className="ml-auto rounded-full bg-[#e8efd9] px-2.5 py-1 font-mono-ui text-[10px] font-bold text-[#597546]">{active.length}</span></div><div className="space-y-3">{active.map((order) => <OrderCard key={order.id} order={order} now={now} onStart={begin} onFinish={finish} busy={mutationBusy} />)}</div></section>}
-            {waiting.length > 0 && <section aria-labelledby="waiting-heading"><div className="mb-4 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl bg-[#f0e8d9] text-[#987142]"><Clock3 size={18} /></div><div><h2 id="waiting-heading" className="text-lg font-bold tracking-[-.025em]">Esperando inicio</h2><p className="text-xs text-[#849186]">Ordenados según llegada al centro</p></div><span className="ml-auto rounded-full bg-[#f2eadb] px-2.5 py-1 font-mono-ui text-[10px] font-bold text-[#92703f]">{waiting.length}</span></div><div className="space-y-3">{waiting.map((order) => <OrderCard key={order.id} order={order} now={now} onStart={begin} onFinish={finish} busy={mutationBusy} />)}</div></section>}
-            {finished.length > 0 && <section aria-labelledby="finished-heading"><div className="mb-4 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl bg-[#e6ebe6] text-[#718278]"><CheckCircle2 size={18} /></div><div><h2 id="finished-heading" className="text-lg font-bold tracking-[-.025em]">Completados</h2><p className="text-xs text-[#849186]">Servicios finalizados de la cola</p></div><span className="ml-auto rounded-full bg-[#e8ede9] px-2.5 py-1 font-mono-ui text-[10px] font-bold text-[#738278]">{finished.length}</span></div><div className="space-y-3">{finished.map((order) => <OrderCard key={order.id} order={order} now={now} onStart={begin} onFinish={finish} busy={mutationBusy} />)}</div></section>}
+            {active.length > 0 && <section aria-labelledby="active-heading"><div className="mb-4 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl bg-[#dce9c8] text-[#537044]"><Activity size={18} /></div><div><h2 id="active-heading" className="text-lg font-bold tracking-[-.025em]">En curso</h2><p className="text-xs text-[#849186]">El cronómetro corre en tiempo real</p></div><span className="ml-auto rounded-full bg-[#e8efd9] px-2.5 py-1 font-mono-ui text-[10px] font-bold text-[#597546]">{active.length}</span></div><div className="space-y-3">{active.map((order) => <OrderCard key={order.id} order={order} now={now} onStart={begin} onAddPartner={addHelper} onFinish={finish} busy={mutationBusy} />)}</div></section>}
+            {waiting.length > 0 && <section aria-labelledby="waiting-heading"><div className="mb-4 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl bg-[#f0e8d9] text-[#987142]"><Clock3 size={18} /></div><div><h2 id="waiting-heading" className="text-lg font-bold tracking-[-.025em]">Esperando inicio</h2><p className="text-xs text-[#849186]">Ordenados según llegada al centro</p></div><span className="ml-auto rounded-full bg-[#f2eadb] px-2.5 py-1 font-mono-ui text-[10px] font-bold text-[#92703f]">{waiting.length}</span></div><div className="space-y-3">{waiting.map((order) => <OrderCard key={order.id} order={order} now={now} onStart={begin} onAddPartner={addHelper} onFinish={finish} busy={mutationBusy} />)}</div></section>}
+            {finished.length > 0 && <section aria-labelledby="finished-heading"><div className="mb-4 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl bg-[#e6ebe6] text-[#718278]"><CheckCircle2 size={18} /></div><div><h2 id="finished-heading" className="text-lg font-bold tracking-[-.025em]">Completados</h2><p className="text-xs text-[#849186]">Servicios finalizados de la cola</p></div><span className="ml-auto rounded-full bg-[#e8ede9] px-2.5 py-1 font-mono-ui text-[10px] font-bold text-[#738278]">{finished.length}</span></div><div className="space-y-3">{finished.map((order) => <OrderCard key={order.id} order={order} now={now} onStart={begin} onAddPartner={addHelper} onFinish={finish} busy={mutationBusy} />)}</div></section>}
           </div>
         )}
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[#dce4d9] pt-5 text-xs text-[#879389]">

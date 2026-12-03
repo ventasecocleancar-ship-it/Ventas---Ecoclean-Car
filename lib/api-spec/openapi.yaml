@@ -160,6 +160,29 @@ paths:
                 $ref: "#/components/schemas/WorkerOrder"
         "409":
           description: Order is not in service
+  /worker/orders/{id}/partner:
+    post:
+      operationId: addWorkerPartner
+      tags: [orders]
+      summary: Add one helper to an active worker service
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+        - $ref: "#/components/parameters/WorkerDeviceToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkerPartnerInput"
+      responses:
+        "200":
+          description: Updated active service team and estimate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerOrder"
+        "409":
+          description: Order is not active or already has a helper
   /worker/team:
     get:
       operationId: getWorkerTeam
@@ -806,6 +829,11 @@ components:
       properties:
         workerCount: { type: integer, enum: [1, 2] }
         partnerName: { type: ["string", "null"], maxLength: 120 }
+    WorkerPartnerInput:
+      type: object
+      required: [partnerName]
+      properties:
+        partnerName: { type: string, minLength: 1, maxLength: 120 }
     WorkerTeamMember:
       type: object
       required: [id, email, displayName, status, deviceBound, deviceName, pairingExpiresAt]

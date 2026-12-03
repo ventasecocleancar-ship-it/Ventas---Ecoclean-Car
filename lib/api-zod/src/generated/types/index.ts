@@ -61,6 +61,7 @@ export * from './workerInvitationInput';
 export * from './workerOrder';
 export * from './workerOrderWorkerCount';
 export * from './workerPairingLink';
+export * from './workerPartnerInput';
 export * from './workerStartInput';
 export * from './workerStartInputWorkerCount';
 export * from './workerTeamMember';

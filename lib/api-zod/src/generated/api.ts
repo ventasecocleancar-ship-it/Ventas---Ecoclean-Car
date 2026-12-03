@@ -324,6 +324,55 @@ export const FinishWorkerServiceResponse = zod.object({
 
 
 /**
+ * @summary Add one helper to an active worker service
+ */
+export const AddWorkerPartnerParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const addWorkerPartnerHeaderXEcoCleanWorkerDeviceMin = 64;
+
+
+
+export const AddWorkerPartnerHeader = zod.object({
+  "X-EcoClean-Worker-Device": zod.string().min(addWorkerPartnerHeaderXEcoCleanWorkerDeviceMin)
+})
+
+export const addWorkerPartnerBodyPartnerNameMax = 120;
+
+
+
+export const AddWorkerPartnerBody = zod.object({
+  "partnerName": zod.string().min(1).max(addWorkerPartnerBodyPartnerNameMax)
+})
+
+export const addWorkerPartnerResponseEstimatedMinutesMax = 1440;
+
+export const addWorkerPartnerResponseActualDurationMinutesMin = 0;
+
+
+
+export const AddWorkerPartnerResponse = zod.object({
+  "id": zod.number().int(),
+  "number": zod.string(),
+  "plate": zod.string(),
+  "customer": zod.string(),
+  "serviceName": zod.string(),
+  "status": zod.enum(['INGRESADO', 'EN_SERVICIO', 'LISTO', 'PENDIENTE_DE_PAGO', 'PAGADO', 'ENTREGADO', 'ANULADO']),
+  "estimatedMinutes": zod.number().int().min(1).max(addWorkerPartnerResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(addWorkerPartnerResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
  * @summary List workers and tablet binding status for supervisors
  */
 export const GetWorkerTeamResponseItem = zod.object({

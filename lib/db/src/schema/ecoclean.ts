@@ -59,6 +59,7 @@ export const orders = pgTable("ecoclean_orders", {
   workerCount: integer("worker_count"),
   workerName: text("worker_name"),
   workerPartnerName: text("worker_partner_name"),
+  workerPartnerJoinedAt: timestamp("worker_partner_joined_at", { withTimezone: true }),
   customerStatusTokenHash: text("customer_status_token_hash"),
   vehicleSize: text("vehicle_size").notNull().default("MEDIANO"),
   subtotal: integer("subtotal"),

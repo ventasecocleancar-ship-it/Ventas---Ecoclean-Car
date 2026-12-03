@@ -49,6 +49,7 @@ import type {
   WorkerInvitationInput,
   WorkerOrder,
   WorkerPairingLink,
+  WorkerPartnerInput,
   WorkerStartInput,
   WorkerTeamMember
 } from './api.schemas';
@@ -715,6 +716,95 @@ export const useFinishWorkerService = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getFinishWorkerServiceMutationOptions(options));
+    }
+
+export const getAddWorkerPartnerUrl = (id: number,) => {
+
+
+
+
+  return `/api/worker/orders/${id}/partner`
+}
+
+/**
+ * @summary Add one helper to an active worker service
+ */
+export const addWorkerPartner = async (id: number,
+    workerPartnerInput: WorkerPartnerInput, options?: Parameters<typeof customFetch>[1]): Promise<WorkerOrder> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<WorkerOrder>(getAddWorkerPartnerUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workerPartnerInput)
+  }
+);}
+
+
+
+
+
+export const getAddWorkerPartnerMutationKey = () => ['addWorkerPartner'] as const;
+
+export const getAddWorkerPartnerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addWorkerPartner>>, TError,AddWorkerPartnerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addWorkerPartner>>, TError,AddWorkerPartnerMutationVariables, TContext> => {
+
+const mutationKey = getAddWorkerPartnerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addWorkerPartner>>, AddWorkerPartnerMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addWorkerPartner(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddWorkerPartnerMutationResult = NonNullable<Awaited<ReturnType<typeof addWorkerPartner>>>
+    export type AddWorkerPartnerMutationBody = BodyType<WorkerPartnerInput>
+    export type AddWorkerPartnerMutationError = ErrorType<void>
+    export type AddWorkerPartnerMutationVariables = {id: number;data: BodyType<WorkerPartnerInput>}
+
+    /**
+ * @summary Add one helper to an active worker service
+ */
+export const useAddWorkerPartner = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addWorkerPartner>>, TError,AddWorkerPartnerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addWorkerPartner>>,
+        TError,
+        AddWorkerPartnerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddWorkerPartnerMutationOptions(options));
     }
 
 export const getGetWorkerTeamUrl = () => {

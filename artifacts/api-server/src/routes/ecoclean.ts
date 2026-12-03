@@ -6,6 +6,7 @@ import {
   CreateOrderBody,
   CreateServiceBody,
   StartWorkerServiceBody,
+  AddWorkerPartnerBody,
   GetOrdersQueryParams,
   InviteUserBody,
   RecordPaymentBody,
@@ -193,9 +194,7 @@ function orderNumber(id: number) {
 }
 
 function serializeOrder(order: Order) {
-  const estimatedFinishAt = order.serviceStartedAt && order.estimatedMinutes !== null
-    ? new Date(order.serviceStartedAt.getTime() + order.estimatedMinutes * 60_000)
-    : null;
+  const estimatedFinishAt = estimatedFinish(order);
   const actualDurationMinutes = order.serviceStartedAt && order.serviceFinishedAt
     ? Math.max(0, Math.round((order.serviceFinishedAt.getTime() - order.serviceStartedAt.getTime()) / 60_000))
     : null;
@@ -424,7 +423,16 @@ function customerStatusUrl(req: Request, token: string) {
 
 function estimatedFinish(order: Order) {
   if (!order.serviceStartedAt || order.estimatedMinutes === null) return null;
-  return new Date(order.serviceStartedAt.getTime() + order.estimatedMinutes * 60_000);
+  const soloEstimateMs = order.estimatedMinutes * 60_000;
+  if (order.workerCount !== 2) {
+    return new Date(order.serviceStartedAt.getTime() + soloEstimateMs);
+  }
+  if (!order.workerPartnerJoinedAt) {
+    return new Date(order.serviceStartedAt.getTime() + Math.ceil(soloEstimateMs * 2 / 3));
+  }
+  const elapsedBeforeHelperMs = Math.max(0, order.workerPartnerJoinedAt.getTime() - order.serviceStartedAt.getTime());
+  const remainingSoloMs = Math.max(0, soloEstimateMs - elapsedBeforeHelperMs);
+  return new Date(order.workerPartnerJoinedAt.getTime() + Math.ceil(remainingSoloMs * 2 / 3));
 }
 
 function serializeService(service: typeof services.$inferSelect) {
@@ -1475,6 +1483,7 @@ router.post("/worker/orders/:id/start", async (req, res) => {
       workerCount: input.workerCount,
       workerName: actor.displayName,
       workerPartnerName: input.workerCount === 2 ? input.partnerName?.trim() ?? null : null,
+      workerPartnerJoinedAt: input.workerCount === 2 ? startedAt : null,
       lastActionBy: actor.userId,
       updatedAt: startedAt,
     })
@@ -1499,6 +1508,55 @@ router.post("/worker/orders/:id/start", async (req, res) => {
   );
   await notifyCustomerOfWorkerStage(started, "TRABAJANDO", actor.userId, req);
   res.json(serializeWorkerOrder(started));
+});
+
+router.post("/worker/orders/:id/partner", async (req, res): Promise<void> => {
+  const actor = await requireWorkerDevice(req, res);
+  if (!actor) return;
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    res.status(404).json({ error: "Orden no encontrada" });
+    return;
+  }
+  const input = AddWorkerPartnerBody.parse(req.body);
+  const partnerName = input.partnerName.trim();
+  if (!partnerName) {
+    res.status(400).json({ error: "Indica el nombre del colaborador que se suma" });
+    return;
+  }
+  const joinedAt = new Date();
+  const [updated] = await db
+    .update(orders)
+    .set({
+      workerCount: 2,
+      workerPartnerName: partnerName,
+      workerPartnerJoinedAt: joinedAt,
+      lastActionBy: actor.userId,
+      updatedAt: joinedAt,
+    })
+    .where(and(
+      eq(orders.id, id),
+      eq(orders.status, "EN_SERVICIO"),
+      eq(orders.workerCount, 1),
+      isNull(orders.workerPartnerName),
+    ))
+    .returning();
+  if (!updated) {
+    const [existing] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+    res.status(existing ? 409 : 404).json({
+      error: existing
+        ? "El servicio debe estar en curso y todavía no tener un ayudante"
+        : "Orden no encontrada",
+    });
+    return;
+  }
+  await addAudit(
+    actor.userId,
+    "AYUDANTE_AGREGADO",
+    `Se agregó a ${partnerName} a la orden ${orderNumber(id)}; tiempo estimado recalculado`,
+    id,
+  );
+  res.json(serializeWorkerOrder(updated));
 });
 
 router.post("/worker/orders/:id/finish", async (req, res) => {
