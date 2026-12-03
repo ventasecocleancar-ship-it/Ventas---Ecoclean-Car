@@ -1002,6 +1002,10 @@ router.post("/services", async (req, res) => {
   const actor = requireActor(req, res);
   if (!actor) return;
   const input = CreateServiceBody.parse(req.body);
+  if (input.estimatedMinutes !== null && requestActors.get(req)?.role !== "ADMIN") {
+    res.status(403).json({ error: "Solo ADMIN puede definir el tiempo estándar del servicio" });
+    return;
+  }
   const [created] = await db.insert(services).values({
     name: input.name.trim(),
     description: input.description.trim(),
@@ -1032,6 +1036,10 @@ router.patch("/services/:id", async (req, res) => {
   const input = UpdateServiceBody.parse(req.body);
   if (Object.keys(input).length === 0) {
     res.status(400).json({ error: "Incluye al menos un cambio para el servicio" });
+    return;
+  }
+  if (input.estimatedMinutes !== undefined && requestActors.get(req)?.role !== "ADMIN") {
+    res.status(403).json({ error: "Solo ADMIN puede modificar el tiempo estándar del servicio" });
     return;
   }
   const [existing] = await db.select().from(services).where(eq(services.id, id)).limit(1);

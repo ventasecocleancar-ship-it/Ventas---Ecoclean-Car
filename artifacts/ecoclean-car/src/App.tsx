@@ -227,7 +227,7 @@ function PortalGuard({ children }: { children: ReactNode }) {
       : currentUser.isError || !currentUser.data ? <div role="alert" className="m-6 rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">No pudimos validar tu acceso. Actualiza la página o vuelve a ingresar.</div>
           : currentUser.data.role === UserRole.OPERADOR && location !== '/worker' ? <Redirect to="/ecoclean-worker/" />
           : currentUser.data.role !== UserRole.ADMIN && (location === '/dashboard' || location === '/reports' || location === '/audit') ? <Redirect to="/orders" />
-          : location === '/workers' && ![UserRole.ADMIN, UserRole.SUPERVISOR].includes(currentUser.data.role) ? <Redirect to="/orders" />
+          : location === '/workers' && currentUser.data.role !== UserRole.ADMIN && currentUser.data.role !== UserRole.SUPERVISOR ? <Redirect to="/orders" />
           : currentUser.data.role === UserRole.CAJERO && location === '/worker' ? <div className="m-6 rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">Tu cuenta no tiene acceso a la tablet del trabajador. <Link href="/dashboard" className="ml-1 underline">Volver al portal</Link></div>
           : children}
   </Show><Show when="signed-out"><Redirect to="/" /></Show></>;
@@ -780,6 +780,8 @@ function TimelineItem({ title, detail, time, current = false }: { title: string;
 
 function ServicesPage() {
   const query = useGetServices({ query: { queryKey: getGetServicesQueryKey(), retry: false } });
+  const currentUser = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
+  const canEditEstimates = currentUser.data?.role === UserRole.ADMIN;
   const create = useCreateService();
   const updateService = useUpdateService();
   const removeService = useDeleteService();
@@ -828,22 +830,23 @@ function ServicesPage() {
       setNotice('El tiempo estimado debe ser un número entero entre 1 y 1.440 minutos.');
       return;
     }
-    const data = {
+    const serviceFields = {
       name: form.name.trim(),
       description: form.description.trim(),
       category: form.category,
       priceSmall: Number(form.priceSmall),
       priceMedium: Number(form.priceMedium),
       priceLarge: Number(form.priceLarge),
-      estimatedMinutes,
     };
     if (editingId !== null) {
+      const data = { ...serviceFields, ...(canEditEstimates ? { estimatedMinutes } : {}) };
       updateService.mutate({ id: editingId, data }, {
         onSuccess: () => saveSuccess('Servicio y precios actualizados. Las órdenes anteriores mantienen sus valores.'),
         onError: () => setNotice('No pudimos actualizar el servicio.'),
       });
       return;
     }
+    const data = { ...serviceFields, estimatedMinutes: canEditEstimates ? estimatedMinutes : null };
     create.mutate({ data }, {
       onSuccess: () => saveSuccess('Servicio agregado al catálogo.'),
       onError: () => setNotice('No pudimos guardar el servicio.'),
@@ -871,7 +874,7 @@ function ServicesPage() {
   const saving = create.isPending || updateService.isPending;
   const categories = [ServiceCategory.LAVADO, ServiceCategory.ADICIONAL, ServiceCategory.ESPECIALIZADO, ServiceCategory.GENERAL];
   return <div className="page-in">
-    <PageTitle eyebrow="Catálogo de atención" title="Servicios" description="Edita nombres y precios por tamaño, o quita servicios del menú de nuevas órdenes." action={<Button type="button" data-testid="button-open-service-form" onClick={() => { setEditingId(null); setForm(emptyForm()); setOpen(true); }} className="rounded-xl bg-[#1e6b58] font-bold text-[#fbf5e8] hover:bg-[#285c4d]"><Plus size={17} /> Nuevo servicio</Button>} />
+    <PageTitle eyebrow="Catálogo de atención" title="Servicios" description="Edita nombres y precios por tamaño. Los tiempos estándar solo los modifica ADMIN." action={<Button type="button" data-testid="button-open-service-form" onClick={() => { setEditingId(null); setForm(emptyForm()); setOpen(true); }} className="rounded-xl bg-[#1e6b58] font-bold text-[#fbf5e8] hover:bg-[#285c4d]"><Plus size={17} /> Nuevo servicio</Button>} />
     {query.isError && <PreviewNotice />}
     {notice && <div data-testid="status-service-notice" className="mb-5 rounded-xl border border-[#bcd9c8] bg-[#e4f1e8] px-4 py-3 text-xs font-semibold text-[#2d765e]">{notice}</div>}
     {open && <Card className="mb-5 border-[#bdd7c6] bg-[#eef6ef]">
@@ -884,7 +887,7 @@ function ServicesPage() {
           <div><Label htmlFor="service-name">Nombre</Label><Input id="service-name" data-testid="input-service-name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required className="mt-2 bg-[#fbf8ef]" placeholder="Lavado de motor" /></div>
           <div><Label htmlFor="service-category">Categoría</Label><select id="service-category" data-testid="select-service-category" value={form.category} onChange={e => setForm({ ...form, category: e.target.value as typeof form.category })} className="mt-2 h-10 w-full rounded-md border border-[#d7ded5] bg-[#fbf8ef] px-3 text-sm text-[#355d50]">{categories.map(category => <option key={category} value={category}>{serviceCategoryLabel(category)}</option>)}</select></div>
           <div className="md:col-span-2"><Label htmlFor="service-description">Descripción</Label><Input id="service-description" data-testid="input-service-description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} className="mt-2 bg-[#fbf8ef]" placeholder="Qué incluye…" /></div>
-          <div className="md:col-span-2"><Label htmlFor="service-estimated-minutes">Tiempo estimado en minutos</Label><Input id="service-estimated-minutes" data-testid="input-service-estimated-minutes" type="number" min="1" max="1440" step="1" value={form.estimatedMinutes} onChange={e => setForm({ ...form, estimatedMinutes: e.target.value })} className="mt-2 max-w-xs bg-[#fbf8ef]" placeholder="Por configurar" /><p className="mt-1 text-[10px] text-[#789087]">Se usa para calcular la hora estimada de término en cada nueva orden. El historial no cambia.</p></div>
+          {canEditEstimates ? <div className="md:col-span-2"><Label htmlFor="service-estimated-minutes">Tiempo estándar en minutos</Label><Input id="service-estimated-minutes" data-testid="input-service-estimated-minutes" type="number" min="1" max="1440" step="1" value={form.estimatedMinutes} onChange={e => setForm({ ...form, estimatedMinutes: e.target.value })} className="mt-2 max-w-xs bg-[#fbf8ef]" placeholder="Por configurar" /><p className="mt-1 text-[10px] text-[#789087]">Solo ADMIN puede modificarlo. Se aplica a órdenes nuevas y no cambia el historial.</p></div> : <div className="md:col-span-2 rounded-lg bg-[#f1f2eb] px-3 py-2 text-xs text-[#668279]">El tiempo estándar solo puede editarlo una cuenta ADMIN.</div>}
           <fieldset className="grid gap-3 sm:grid-cols-3 md:col-span-2">
             <legend className="mb-2 text-xs font-bold text-[#355d50]">Precios por tamaño de vehículo</legend>
             {[
