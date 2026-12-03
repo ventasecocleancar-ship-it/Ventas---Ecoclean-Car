@@ -1317,7 +1317,7 @@ router.post("/worker/invitations", async (req, res): Promise<void> => {
         firstName: input.firstName.trim(),
         lastName: input.lastName.trim(),
       },
-      redirectUrl: new URL("/ecoclean-worker/", workerPortalOrigin(req)).toString(),
+      redirectUrl: new URL("/ecoclean-worker/sign-in", workerPortalOrigin(req)).toString(),
     });
     const pairing = await createWorkerPairingLink(req, email, invitation.id, actor.userId);
     await addAudit(actor.userId, "TRABAJADOR_INVITADO", `Invitación OPERADOR creada para ${email}`);

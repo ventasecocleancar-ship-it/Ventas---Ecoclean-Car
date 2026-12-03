@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { ClerkProvider, SignIn, SignUp, useAuth, useClerk } from '@clerk/react';
+import { ClerkProvider, SignIn, SignUp, useAuth, useClerk, useUser } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import {
@@ -698,11 +698,45 @@ function ProtectedWorker() {
 }
 
 function AuthPage({ kind }: { kind: 'sign-in' | 'sign-up' }) {
+  const auth = useAuth();
+  const { user } = useUser();
+  const { signOut } = useClerk();
+  const [switchingAccount, setSwitchingAccount] = useState(false);
+  if (!auth.isLoaded) return <LoadingScreen label="Verificando sesión" />;
+
   return (
     <main className="eco-grid flex min-h-[100dvh] flex-col items-center justify-center gap-6 bg-[#f4f2e8] px-4 py-10">
       <Link href="/" className="text-[#25483d] no-underline" data-testid="link-auth-brand"><BrandMark /></Link>
       <div className="w-full max-w-[460px] rounded-[2rem] border border-[#dce4d9] bg-[#fffdf7] p-3 shadow-[0_24px_64px_rgba(32,60,52,.08)]">
-        {kind === 'sign-in' ? <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /> : <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />}
+        {auth.isSignedIn ? (
+          <section className="p-6 text-center sm:p-8">
+            <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#e6edda] text-[#315e50]"><UserRound size={25} /></div>
+            <h1 className="mt-5 text-2xl font-bold tracking-[-.04em] text-[#203c34]">Hay otra cuenta abierta</h1>
+            <p className="mt-3 text-sm leading-6 text-[#687c73]">
+              {user?.primaryEmailAddress?.emailAddress
+                ? `Sesión actual: ${user.primaryEmailAddress.emailAddress}.`
+                : 'Ya existe una sesión en este navegador.'}
+              {' '}Para entrar como trabajador, cierra esta sesión e inicia con el correo invitado.
+            </p>
+            <button
+              type="button"
+              disabled={switchingAccount}
+              onClick={async () => {
+                setSwitchingAccount(true);
+                await signOut({ redirectUrl: `${basePath}/sign-in` });
+              }}
+              className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#315e50] px-5 font-bold text-white disabled:opacity-60"
+              data-testid="button-switch-worker-account"
+            >
+              {switchingAccount ? <LoaderCircle size={17} className="animate-spin" /> : <LogOut size={17} />}
+              {switchingAccount ? 'Cerrando sesión…' : 'Cambiar a la cuenta del trabajador'}
+            </button>
+          </section>
+        ) : kind === 'sign-in' ? (
+          <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
+        ) : (
+          <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
+        )}
       </div>
       <p className="text-xs text-[#7b8a80]">Acceso privado para el equipo EcoClean Car</p>
     </main>
