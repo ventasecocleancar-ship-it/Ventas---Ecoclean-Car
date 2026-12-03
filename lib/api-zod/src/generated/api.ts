@@ -95,6 +95,96 @@ export const GetDashboardResponse = zod.object({
 
 
 /**
+ * @summary Get administrator-only monthly financial and timing report
+ */
+export const GetManagementReportResponse = zod.object({
+  "month": zod.string(),
+  "metrics": zod.object({
+  "gross": zod.number().int(),
+  "net": zod.number().int(),
+  "vat": zod.number().int(),
+  "discounts": zod.number().int(),
+  "listSales": zod.number().int(),
+  "orders": zod.number().int(),
+  "averageTicket": zod.number().int(),
+  "breakEvenNet": zod.number().int(),
+  "breakEvenProgress": zod.number(),
+  "bonusFloorGross": zod.number().int(),
+  "bonusFloorProgress": zod.number(),
+  "baseTargetGross": zod.number().int(),
+  "highTargetGross": zod.number().int(),
+  "bonusEach": zod.number().int(),
+  "supervisorBonusEach": zod.number().int(),
+  "estimatedOrders": zod.number().int(),
+  "averageMinutes": zod.number().int(),
+  "onTimeOrders": zod.number().int()
+}),
+  "parameters": zod.record(zod.string(), zod.number()),
+  "rows": zod.array(zod.record(zod.string(), zod.union([zod.string(),zod.number()]).nullable()))
+})
+
+
+/**
+ * @summary Import catalog prices and management parameters from a reviewed workbook
+ */
+
+export const importManagementWorkbookBodyServicesItemPriceSmallMin = 0;
+
+export const importManagementWorkbookBodyServicesItemPriceMediumMin = 0;
+
+export const importManagementWorkbookBodyServicesItemPriceLargeMin = 0;
+
+export const importManagementWorkbookBodyServicesMax = 100;
+
+export const importManagementWorkbookBodySalesItemRowNumberMin = 5;
+export const importManagementWorkbookBodySalesItemRowNumberMax = 1000;
+
+
+
+
+export const importManagementWorkbookBodySalesItemSubtotalMin = 0;
+
+export const importManagementWorkbookBodySalesItemDiscountMin = 0;
+
+export const importManagementWorkbookBodySalesItemGrossMin = 0;
+
+export const importManagementWorkbookBodySalesMax = 1000;
+
+export const importManagementWorkbookBodyParametersMinOne = 0;
+
+
+
+export const ImportManagementWorkbookBody = zod.object({
+  "services": zod.array(zod.object({
+  "name": zod.string().min(1),
+  "description": zod.string(),
+  "category": zod.enum(['LAVADO', 'ADICIONAL', 'ESPECIALIZADO', 'GENERAL']),
+  "priceSmall": zod.number().int().min(importManagementWorkbookBodyServicesItemPriceSmallMin),
+  "priceMedium": zod.number().int().min(importManagementWorkbookBodyServicesItemPriceMediumMin),
+  "priceLarge": zod.number().int().min(importManagementWorkbookBodyServicesItemPriceLargeMin)
+})).min(1).max(importManagementWorkbookBodyServicesMax),
+  "sales": zod.array(zod.object({
+  "rowNumber": zod.number().int().min(importManagementWorkbookBodySalesItemRowNumberMin).max(importManagementWorkbookBodySalesItemRowNumberMax),
+  "date": zod.coerce.date(),
+  "plate": zod.string().min(1),
+  "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
+  "services": zod.array(zod.string().min(1)).min(1),
+  "subtotal": zod.number().int().min(importManagementWorkbookBodySalesItemSubtotalMin),
+  "discount": zod.number().int().min(importManagementWorkbookBodySalesItemDiscountMin),
+  "gross": zod.number().int().min(importManagementWorkbookBodySalesItemGrossMin)
+})).max(importManagementWorkbookBodySalesMax).optional(),
+  "parameters": zod.record(zod.string(), zod.number().min(importManagementWorkbookBodyParametersMinOne))
+})
+
+export const ImportManagementWorkbookResponse = zod.object({
+  "importedServices": zod.number().int(),
+  "importedSales": zod.number().int(),
+  "duplicateSales": zod.number().int(),
+  "existingOrdersChanged": zod.literal(0)
+})
+
+
+/**
  * @summary Get current EcoClean role
  */
 export const GetCurrentUserResponse = zod.object({

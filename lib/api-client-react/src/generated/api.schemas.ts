@@ -492,6 +492,113 @@ export interface Dashboard {
   recentActivity: AuditEvent[];
 }
 
+export type ManagementReportMetrics = {
+  gross: number;
+  net: number;
+  vat: number;
+  discounts: number;
+  listSales: number;
+  orders: number;
+  averageTicket: number;
+  breakEvenNet: number;
+  breakEvenProgress: number;
+  bonusFloorGross: number;
+  bonusFloorProgress: number;
+  baseTargetGross: number;
+  highTargetGross: number;
+  bonusEach: number;
+  supervisorBonusEach: number;
+  estimatedOrders: number;
+  averageMinutes: number;
+  onTimeOrders: number;
+};
+
+export type ManagementReportParameters = {[key: string]: number};
+
+export type ManagementReportRowsItem = {[key: string]: string | number | null};
+
+export interface ManagementReport {
+  month: string;
+  metrics: ManagementReportMetrics;
+  parameters: ManagementReportParameters;
+  rows: ManagementReportRowsItem[];
+}
+
+export type ManagementWorkbookImportServicesItemCategory = typeof ManagementWorkbookImportServicesItemCategory[keyof typeof ManagementWorkbookImportServicesItemCategory];
+
+
+export const ManagementWorkbookImportServicesItemCategory = {
+  LAVADO: 'LAVADO',
+  ADICIONAL: 'ADICIONAL',
+  ESPECIALIZADO: 'ESPECIALIZADO',
+  GENERAL: 'GENERAL',
+} as const;
+
+export type ManagementWorkbookImportServicesItem = {
+  /** @minLength 1 */
+  name: string;
+  description: string;
+  category: ManagementWorkbookImportServicesItemCategory;
+  /** @minimum 0 */
+  priceSmall: number;
+  /** @minimum 0 */
+  priceMedium: number;
+  /** @minimum 0 */
+  priceLarge: number;
+};
+
+export type ManagementWorkbookImportSalesItemVehicleSize = typeof ManagementWorkbookImportSalesItemVehicleSize[keyof typeof ManagementWorkbookImportSalesItemVehicleSize];
+
+
+export const ManagementWorkbookImportSalesItemVehicleSize = {
+  PEQUENO: 'PEQUENO',
+  MEDIANO: 'MEDIANO',
+  GRANDE: 'GRANDE',
+} as const;
+
+export type ManagementWorkbookImportSalesItem = {
+  /**
+     * @minimum 5
+     * @maximum 1000
+     */
+  rowNumber: number;
+  date: string;
+  /** @minLength 1 */
+  plate: string;
+  vehicleSize: ManagementWorkbookImportSalesItemVehicleSize;
+  /**
+     * @minItems 1
+     * @items.minLength 1
+     */
+  services: string[];
+  /** @minimum 0 */
+  subtotal: number;
+  /** @minimum 0 */
+  discount: number;
+  /** @minimum 0 */
+  gross: number;
+};
+
+export type ManagementWorkbookImportParameters = {[key: string]: number};
+
+export interface ManagementWorkbookImport {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  services: ManagementWorkbookImportServicesItem[];
+  /** @maxItems 1000 */
+  sales?: ManagementWorkbookImportSalesItem[];
+  parameters: ManagementWorkbookImportParameters;
+}
+
+export type ImportManagementWorkbook200 = {
+  importedServices: number;
+  importedSales: number;
+  duplicateSales: number;
+  existingOrdersChanged: 0;
+};
+
 export type GetOrdersParams = {
 status?: OrderStatus;
 search?: string;

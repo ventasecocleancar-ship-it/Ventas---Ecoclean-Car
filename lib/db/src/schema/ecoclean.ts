@@ -7,6 +7,7 @@ import {
   text,
   timestamp,
   boolean,
+  jsonb,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 
@@ -75,6 +76,13 @@ export const orders = pgTable("ecoclean_orders", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const importedSales = pgTable("ecoclean_imported_sales", {
+  id: serial("id").primaryKey(),
+  sourceImportKey: text("source_import_key").notNull().unique(),
+  orderId: integer("order_id").notNull().references(() => orders.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const customerStatusTokens = pgTable("ecoclean_customer_status_tokens", {
   id: serial("id").primaryKey(),
   orderId: integer("order_id").notNull().references(() => orders.id),
@@ -87,6 +95,12 @@ export const notificationSettings = pgTable("ecoclean_notification_settings", {
   id: integer("id").primaryKey().default(1),
   backupEmail: text("backup_email"),
   backupNotificationsEnabled: boolean("backup_notifications_enabled").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const managementSettings = pgTable("ecoclean_management_settings", {
+  id: integer("id").primaryKey().default(1),
+  parameters: jsonb("parameters").$type<Record<string, number>>().notNull().default({}),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

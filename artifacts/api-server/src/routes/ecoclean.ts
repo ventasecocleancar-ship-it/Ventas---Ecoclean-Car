@@ -25,7 +25,9 @@ import { calculateOrderDiscount, recalculateOrderDiscount } from "../lib/order-p
 import {
   auditEvents,
   customerStatusTokens,
+  importedSales,
   notificationSettings,
+  managementSettings,
   orders,
   services,
   type AuditEvent,
@@ -631,7 +633,8 @@ router.get("/me", (req, res) => {
 });
 
 router.get("/dashboard", async (req, res) => {
-  if (!requireActor(req, res)) return;
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
   const allOrders = await db.select().from(orders).orderBy(desc(orders.updatedAt));
   const allEvents = await db
     .select()
@@ -660,6 +663,199 @@ router.get("/dashboard", async (req, res) => {
     recentOrders: allOrders.slice(0, 6).map(serializeOrder),
     recentActivity: allEvents.map(serializeAudit),
   });
+});
+
+const defaultManagementParameters = {
+  ivaRate: 0.19,
+  breakEvenNet: 6_760_211,
+  bonusFloorGross: 7_500_000,
+  baseTargetGross: 8_500_000,
+  highTargetGross: 10_000_000,
+  workerBonusRate: 0.14,
+  supervisorBonusRate: 0.14,
+  employerFactor: 1.28,
+  worker1Salary: 600_000,
+  worker2Salary: 600_000,
+  supervisorSalary: 700_000,
+  noComplaintsBonus: 15_000,
+  attendanceBonus: 15_000,
+};
+
+router.get("/reports/management", async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const [settings] = await db.select().from(managementSettings).limit(1);
+  const parameters = { ...defaultManagementParameters, ...(settings?.parameters ?? {}) };
+  const allOrders = await db.select().from(orders).orderBy(desc(orders.createdAt));
+  const monthKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit" }).format(new Date());
+  const monthly = allOrders.filter((order) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit" }).format(order.createdAt) === monthKey
+  );
+  const paid = monthly.filter((order) => order.status === "PAGADO" || order.status === "ENTREGADO");
+  const gross = paid.reduce((sum, order) => sum + order.price, 0);
+  const net = Math.round(gross / (1 + parameters.ivaRate));
+  const estimated = monthly.filter((order) => order.estimatedMinutes != null && order.serviceStartedAt && order.serviceFinishedAt);
+  const durations = estimated.map((order) => Math.max(0, Math.round((order.serviceFinishedAt!.getTime() - order.serviceStartedAt!.getTime()) / 60_000)));
+  const bonusExcessNet = Math.max(0, net - Math.round(parameters.bonusFloorGross / (1 + parameters.ivaRate)));
+  const bonusEach = Math.round(bonusExcessNet * parameters.workerBonusRate / parameters.employerFactor);
+  const rows = monthly.map((order) => ({
+    date: order.createdAt.toISOString(),
+    order: orderBarcode(order.id),
+    plate: order.plate,
+    service: order.serviceName,
+    status: order.status,
+    subtotal: order.subtotal ?? order.price + order.discountAmount,
+    discount: order.discountAmount,
+    gross: order.price,
+    net: Math.round(order.price / (1 + parameters.ivaRate)),
+    vat: order.price - Math.round(order.price / (1 + parameters.ivaRate)),
+    estimatedMinutes: order.estimatedMinutes,
+    actualMinutes: order.serviceStartedAt && order.serviceFinishedAt
+      ? Math.max(0, Math.round((order.serviceFinishedAt.getTime() - order.serviceStartedAt.getTime()) / 60_000))
+      : null,
+    workerCount: order.workerCount,
+    paymentMethod: order.paymentMethod,
+  }));
+  res.json({
+    month: monthKey,
+    metrics: {
+      gross, net, vat: gross - net,
+      discounts: paid.reduce((sum, order) => sum + order.discountAmount, 0),
+      listSales: paid.reduce((sum, order) => sum + (order.subtotal ?? order.price + order.discountAmount), 0),
+      orders: paid.length,
+      averageTicket: paid.length ? Math.round(gross / paid.length) : 0,
+      breakEvenNet: parameters.breakEvenNet,
+      breakEvenProgress: parameters.breakEvenNet ? net / parameters.breakEvenNet : 0,
+      bonusFloorGross: parameters.bonusFloorGross,
+      bonusFloorProgress: parameters.bonusFloorGross ? gross / parameters.bonusFloorGross : 0,
+      baseTargetGross: parameters.baseTargetGross,
+      highTargetGross: parameters.highTargetGross,
+      bonusEach,
+      supervisorBonusEach: Math.round(bonusExcessNet * parameters.supervisorBonusRate / parameters.employerFactor),
+      estimatedOrders: estimated.length,
+      averageMinutes: durations.length ? Math.round(durations.reduce((sum, value) => sum + value, 0) / durations.length) : 0,
+      onTimeOrders: estimated.filter((order) => {
+        const duration = (order.serviceFinishedAt!.getTime() - order.serviceStartedAt!.getTime()) / 60_000;
+        return duration <= order.estimatedMinutes!;
+      }).length,
+    },
+    parameters,
+    rows,
+  });
+});
+
+router.put("/reports/import", async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const body = req.body as { services?: unknown; parameters?: unknown; sales?: unknown };
+  if (!Array.isArray(body.services) || body.services.length < 1 || body.services.length > 100 ||
+      !body.parameters || typeof body.parameters !== "object" || Array.isArray(body.parameters)) {
+    res.status(400).json({ error: "El archivo no contiene un catálogo y parámetros válidos" });
+    return;
+  }
+  const imported = body.services as Array<Record<string, unknown>>;
+  const validServices = imported.filter((service) =>
+    typeof service.name === "string" && service.name.trim().length > 0 &&
+    ["LAVADO", "ADICIONAL", "ESPECIALIZADO", "GENERAL"].includes(String(service.category)) &&
+    ["priceSmall", "priceMedium", "priceLarge"].every((key) => Number.isInteger(service[key]) && Number(service[key]) >= 0)
+  );
+  if (validServices.length !== imported.length) {
+    res.status(400).json({ error: "Hay servicios con nombre, categoría o precios inválidos" });
+    return;
+  }
+  const parameterInput = body.parameters as Record<string, unknown>;
+  const allowed = Object.keys(defaultManagementParameters);
+  const parameters: Record<string, number> = {};
+  for (const key of allowed) {
+    const value = parameterInput[key];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+      res.status(400).json({ error: `Parámetro financiero inválido: ${key}` });
+      return;
+    }
+    parameters[key] = value;
+  }
+  const salesToImport = Array.isArray(body.sales) ? body.sales as Array<Record<string, unknown>> : [];
+  if (salesToImport.length > 1_000) {
+    res.status(400).json({ error: "El archivo supera el límite de 1.000 ventas por importación" });
+    return;
+  }
+  const validSales = salesToImport.filter((sale) =>
+    Number.isInteger(sale.rowNumber) && Number(sale.rowNumber) >= 5 && Number(sale.rowNumber) <= 1000 &&
+    typeof sale.date === "string" && !Number.isNaN(Date.parse(sale.date)) &&
+    typeof sale.plate === "string" && sale.plate.trim().length > 0 &&
+    ["PEQUENO", "MEDIANO", "GRANDE"].includes(String(sale.vehicleSize)) &&
+    Array.isArray(sale.services) && sale.services.length > 0 && sale.services.every((name) => typeof name === "string") &&
+    ["subtotal", "discount", "gross"].every((key) => Number.isInteger(sale[key]) && Number(sale[key]) >= 0) &&
+    Number(sale.discount) <= Number(sale.subtotal) && Number(sale.gross) === Number(sale.subtotal) - Number(sale.discount)
+  );
+  if (validSales.length !== salesToImport.length) {
+    res.status(400).json({ error: "Hay ventas con fecha, patente, tamaño o totales inválidos" });
+    return;
+  }
+  const actor = requestActors.get(req);
+  let newSales = 0;
+  let duplicateSales = 0;
+  await db.transaction(async (tx) => {
+    for (const service of validServices) {
+      const name = String(service.name).trim();
+      const [existing] = await tx.select().from(services).where(ilike(services.name, name)).limit(1);
+      const values = {
+        name,
+        description: typeof service.description === "string" ? service.description : "",
+        category: String(service.category),
+        priceSmall: Number(service.priceSmall),
+        priceMedium: Number(service.priceMedium),
+        priceLarge: Number(service.priceLarge),
+        price: Number(service.priceMedium),
+        active: true,
+      };
+      if (existing) await tx.update(services).set(values).where(eq(services.id, existing.id));
+      else await tx.insert(services).values(values);
+    }
+    await tx.insert(managementSettings).values({ id: 1, parameters, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: managementSettings.id, set: { parameters, updatedAt: new Date() } });
+    for (const sale of validSales) {
+      const serviceNames = sale.services as string[];
+      const [primaryService] = await tx.select().from(services).where(ilike(services.name, serviceNames[0]!)).limit(1);
+      if (!primaryService) throw new Error(`No se encontró el servicio ${serviceNames[0]}`);
+      const stableValues = [
+        Number(sale.rowNumber),
+        new Date(String(sale.date)).toISOString(), String(sale.plate).trim().toUpperCase(),
+        String(sale.vehicleSize), serviceNames.map((name) => name.trim()).join(" + "),
+        Number(sale.subtotal), Number(sale.discount), Number(sale.gross),
+      ];
+      const sourceImportKey = createHash("sha256").update(JSON.stringify(stableValues)).digest("hex");
+      const [alreadyImported] = await tx.select({ id: importedSales.id }).from(importedSales)
+        .where(eq(importedSales.sourceImportKey, sourceImportKey)).limit(1);
+      if (alreadyImported) {
+        duplicateSales += 1;
+        continue;
+      }
+      const [inserted] = await tx.insert(orders).values({
+        plate: String(sale.plate).trim().toUpperCase(),
+        customer: "Cliente importado desde Excel",
+        serviceId: primaryService.id,
+        serviceName: serviceNames.map((name) => name.trim()).join(" + "),
+        vehicleSize: String(sale.vehicleSize),
+        subtotal: Number(sale.subtotal),
+        discountType: Number(sale.discount) > 0 ? "MONTO" : null,
+        discountValue: Number(sale.discount) > 0 ? Number(sale.discount) : null,
+        discountAmount: Number(sale.discount),
+        price: Number(sale.gross),
+        status: "PAGADO",
+        enteredBy: "Importación Excel",
+        lastActionBy: "Importación Excel",
+        createdAt: new Date(String(sale.date)),
+        updatedAt: new Date(String(sale.date)),
+      }).returning({ id: orders.id });
+      if (inserted) {
+        await tx.insert(importedSales).values({ sourceImportKey, orderId: inserted.id });
+        newSales += 1;
+      }
+    }
+  });
+  if (actor) await addAudit(actor.displayName, "EXCEL_IMPORTADO", `${validServices.length} servicios y parámetros importados; ${newSales} ventas añadidas y ${duplicateSales} duplicados omitidos`);
+  res.json({ importedServices: validServices.length, importedSales: newSales, duplicateSales, existingOrdersChanged: 0 });
 });
 
 router.get("/services", async (req, res) => {
@@ -1328,7 +1524,8 @@ router.post("/orders/:id/payment", async (req, res) => {
 });
 
 router.get("/audit", async (req, res) => {
-  if (!requireActor(req, res)) return;
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
   const rows = await db.select().from(auditEvents).orderBy(desc(auditEvents.timestamp)).limit(100);
   res.json(rows.map(serializeAudit));
 });

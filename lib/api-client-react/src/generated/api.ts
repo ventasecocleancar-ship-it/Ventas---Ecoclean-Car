@@ -27,6 +27,9 @@ import type {
   Dashboard,
   GetOrdersParams,
   HealthStatus,
+  ImportManagementWorkbook200,
+  ManagementReport,
+  ManagementWorkbookImport,
   NotificationSettings,
   NotificationSettingsInput,
   Order,
@@ -182,7 +185,7 @@ export const getGetDashboardQueryKey = () => {
     }
 
 
-export const getGetDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getDashboard>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getDashboard>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -201,14 +204,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof getDashboard>>>
-export type GetDashboardQueryError = ErrorType<unknown>
+export type GetDashboardQueryError = ErrorType<void>
 
 
 /**
  * @summary Get operating dashboard
  */
 
-export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = ErrorType<unknown>>(
+export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>, TError = ErrorType<void>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDashboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
@@ -225,6 +228,171 @@ export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>
 
 
 
+
+export const getGetManagementReportUrl = () => {
+
+
+
+
+  return `/api/reports/management`
+}
+
+/**
+ * @summary Get administrator-only monthly financial and timing report
+ */
+export const getManagementReport = async ( options?: Parameters<typeof customFetch>[1]): Promise<ManagementReport> => {
+
+  return customFetch<ManagementReport>(getGetManagementReportUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetManagementReportQueryKey = () => {
+    return [
+    `/api/reports/management`
+    ] as const;
+    }
+
+
+export const getGetManagementReportQueryOptions = <TData = Awaited<ReturnType<typeof getManagementReport>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getManagementReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetManagementReportQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getManagementReport>>> = ({ signal }) => getManagementReport({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getManagementReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetManagementReportQueryResult = NonNullable<Awaited<ReturnType<typeof getManagementReport>>>
+export type GetManagementReportQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get administrator-only monthly financial and timing report
+ */
+
+export function useGetManagementReport<TData = Awaited<ReturnType<typeof getManagementReport>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getManagementReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetManagementReportQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getImportManagementWorkbookUrl = () => {
+
+
+
+
+  return `/api/reports/import`
+}
+
+/**
+ * @summary Import catalog prices and management parameters from a reviewed workbook
+ */
+export const importManagementWorkbook = async (managementWorkbookImport: ManagementWorkbookImport, options?: Parameters<typeof customFetch>[1]): Promise<ImportManagementWorkbook200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ImportManagementWorkbook200>(getImportManagementWorkbookUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(managementWorkbookImport)
+  }
+);}
+
+
+
+
+
+export const getImportManagementWorkbookMutationKey = () => ['importManagementWorkbook'] as const;
+
+export const getImportManagementWorkbookMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importManagementWorkbook>>, TError,ImportManagementWorkbookMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importManagementWorkbook>>, TError,ImportManagementWorkbookMutationVariables, TContext> => {
+
+const mutationKey = getImportManagementWorkbookMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importManagementWorkbook>>, ImportManagementWorkbookMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importManagementWorkbook(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportManagementWorkbookMutationResult = NonNullable<Awaited<ReturnType<typeof importManagementWorkbook>>>
+    export type ImportManagementWorkbookMutationBody = BodyType<ManagementWorkbookImport>
+    export type ImportManagementWorkbookMutationError = ErrorType<void>
+    export type ImportManagementWorkbookMutationVariables = {data: BodyType<ManagementWorkbookImport>}
+
+    /**
+ * @summary Import catalog prices and management parameters from a reviewed workbook
+ */
+export const useImportManagementWorkbook = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importManagementWorkbook>>, TError,ImportManagementWorkbookMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importManagementWorkbook>>,
+        TError,
+        ImportManagementWorkbookMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportManagementWorkbookMutationOptions(options));
+    }
 
 export const getGetCurrentUserUrl = () => {
 
@@ -2038,7 +2206,7 @@ export const getGetAuditEventsQueryKey = () => {
     }
 
 
-export const getGetAuditEventsQueryOptions = <TData = Awaited<ReturnType<typeof getAuditEvents>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAuditEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetAuditEventsQueryOptions = <TData = Awaited<ReturnType<typeof getAuditEvents>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAuditEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2057,14 +2225,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetAuditEventsQueryResult = NonNullable<Awaited<ReturnType<typeof getAuditEvents>>>
-export type GetAuditEventsQueryError = ErrorType<unknown>
+export type GetAuditEventsQueryError = ErrorType<void>
 
 
 /**
  * @summary List security audit events
  */
 
-export function useGetAuditEvents<TData = Awaited<ReturnType<typeof getAuditEvents>>, TError = ErrorType<unknown>>(
+export function useGetAuditEvents<TData = Awaited<ReturnType<typeof getAuditEvents>>, TError = ErrorType<void>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAuditEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {

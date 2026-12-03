@@ -5,7 +5,8 @@
   "type": "module",
   "dependencies": {
     "@clerk/react": "^6.17.0",
-    "@clerk/themes": "^2.4.57"
+    "@clerk/themes": "^2.4.57",
+    "xlsx": "^0.18.5"
   },
   "scripts": {
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
