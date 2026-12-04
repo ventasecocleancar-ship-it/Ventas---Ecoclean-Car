@@ -60,7 +60,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: 'inside' as const,
     logoLinkUrl: basePath || '/',
-    logoImageUrl: `${window.location.origin}${basePath}/ecoclean-logo.jpg`,
+    logoImageUrl: `${window.location.origin}${basePath}/ecoclean-logo.png`,
   },
   variables: {
     colorPrimary: '#315e50',
@@ -90,7 +90,7 @@ const clerkAppearance = {
     formFieldSuccessText: 'text-[#315e50]',
     alertText: 'text-[#8e3931]',
     logoBox: 'h-16',
-    logoImage: 'h-16 w-44 rounded-lg bg-white object-cover',
+    logoImage: 'h-16 w-44 object-contain',
     socialButtonsBlockButton: 'border-[#cfdbd3] bg-[#fffdf7] rounded-xl',
     formButtonPrimary: 'bg-[#315e50] hover:bg-[#24483d] rounded-xl',
     formFieldInput: 'border-[#cfdbd3] bg-[#fffdf7] rounded-xl',
@@ -132,7 +132,7 @@ function AuthCacheBoundary({ children }: { children: ReactNode }) {
 function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <div className="inline-flex shrink-0 items-center" aria-label="EcoClean Car">
-      <img src={`${basePath}/ecoclean-logo.jpg`} alt="EcoClean Car" width={817} height={396} className={`rounded-lg bg-white object-cover ${compact ? 'h-12 w-32' : 'h-14 w-40'}`} />
+      <img src={`${basePath}/ecoclean-logo.png`} alt="EcoClean Car" width={817} height={250} className={`object-contain ${compact ? 'h-12 w-32' : 'h-14 w-40'}`} />
     </div>
   );
 }

@@ -42,7 +42,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: 'inside' as const,
     logoLinkUrl: basePath || '/',
-    logoImageUrl: `${window.location.origin}${basePath}/ecoclean-logo.jpg`,
+    logoImageUrl: `${window.location.origin}${basePath}/ecoclean-logo.png`,
   },
   variables: {
     colorPrimary: '#1e6b58',
@@ -72,7 +72,7 @@ const clerkAppearance = {
     formFieldSuccessText: 'text-[#2d765e]',
     alertText: 'text-[#a64a30]',
     logoBox: 'mb-2',
-    logoImage: 'h-16 w-44 rounded-lg bg-white object-cover',
+    logoImage: 'h-16 w-44 object-contain',
     socialButtonsBlockButton: 'border-[#ccd9d1] bg-[#fbf8ef]',
     formButtonPrimary: 'bg-[#1e6b58] hover:bg-[#285c4d] text-[#fbf5e8]',
     formFieldInput: 'bg-[#fbf8ef] border-[#ccd9d1] text-[#173a32]',
@@ -130,7 +130,7 @@ const demoUsers: UserAccount[] = [
 
 function Logo({ dark = false }: { dark?: boolean }) {
   return <Link href="/" data-testid="link-brand" aria-label="EcoClean Car · Inicio" className="inline-flex shrink-0 items-center">
-    <img src={`${basePath}/ecoclean-logo.jpg`} alt="EcoClean Car" width={817} height={396} className={`h-16 w-[184px] rounded-lg bg-white object-cover ${dark ? 'ring-1 ring-white/10' : 'ring-1 ring-black/5'}`} />
+    <img src={`${basePath}/ecoclean-logo.png`} alt="EcoClean Car" width={817} height={250} className={`h-16 w-[184px] object-contain ${dark ? 'brightness-0 invert' : ''}`} />
   </Link>;
 }
 
