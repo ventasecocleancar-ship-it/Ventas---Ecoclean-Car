@@ -76,7 +76,7 @@ export function WorkforcePage() {
 
   const data = wf.data;
   const current = data?.branchShift ?? null;
-  const activeTotal = (data?.workerShifts ?? []).reduce((n, s) => n + (s.closedAt ? 0 : s.summary.active), 0) + (current?.summary.active ?? 0);
+  const activeTotal = current?.summary.active ?? 0;
   const pendingTotal = current?.summary.pending ?? 0;
   const openWorkers = data?.openWorkerCount ?? 0;
   const closeBlock = !current ? '' : activeTotal > 0 ? `Hay ${activeTotal} servicio(s) en curso. Deben finalizarse antes de cerrar.` : openWorkers > 0 ? `Hay ${openWorkers} turno(s) individual(es) abiertos. Cada trabajador debe cerrar el suyo.` : pendingTotal > 0 && !notes.trim() ? `Quedan ${pendingTotal} orden(es) pendientes: escribe una observación para cerrar.` : '';
@@ -154,7 +154,7 @@ export function WorkforcePage() {
           <h2 className="display-font mb-1 flex items-center gap-2 text-lg font-bold text-[#1f5143]"><History size={17} /> Historial de sucursal</h2>
           <p className="mb-3 flex items-center gap-1 text-xs text-[#71877e]"><Clock3 size={12} /> Registro inmutable: los turnos cerrados no se editan.</p>
           {data.branchHistory.length === 0 ? <p className="rounded-2xl border border-dashed border-[#c6d6cb] p-6 text-center text-sm text-[#668279]">Aún no hay turnos cerrados.</p>
-            : <ul className="space-y-3">{data.branchHistory.map((s) => <ShiftCard key={s.id} shift={s} label={`Cerrado por ${s.workerName}`} />)}</ul>}
+            : <ul className="space-y-3">{data.branchHistory.map((s) => <ShiftCard key={s.id} shift={s} label="Turno de sucursal" />)}</ul>}
         </section>
       </div>
     </>}

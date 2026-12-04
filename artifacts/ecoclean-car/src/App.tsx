@@ -23,6 +23,8 @@ import { WorkerManagementPage } from '@/pages/WorkerManagementPage';
 import { CustomerStatusPage } from '@/pages/CustomerStatusPage';
 import { AdminReportsPage } from '@/pages/AdminReportsPage';
 import { BranchesPage } from '@/pages/BranchesPage';
+import { WorkforcePage } from '@/pages/WorkforcePage';
+import { OrderAssignment, WorkerPicker } from '@/components/worker-assignment';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { AccountNameProvider, EditProfileButton, useAccountName } from '@/components/account-profile';
 import { BranchName, BranchSettingsCard, ServiceTimesCard, ServiceTimeRow, EditServiceTimesButton, EditBranchLocationButton } from '@/components/operations-settings';
@@ -312,6 +314,7 @@ function AppShell({ children }: { children: ReactNode }) {
     ...(isAdmin ? [{ href: '/dashboard', label: 'Resumen', icon: LayoutDashboard }] : []),
     { href: '/orders', label: 'Órdenes', icon: CarFront }, { href: '/services', label: 'Servicios', icon: Boxes },
     ...(canManageWorkers ? [{ href: '/workers', label: 'Trabajadores', icon: UsersRound }] : []),
+    ...(canManageWorkers ? [{ href: '/shifts', label: 'Turnos', icon: Clock3 }] : []),
     ...(isAdmin ? [{ href: '/branches', label: 'Sucursales', icon: PanelLeft }] : []),
     ...(isAdmin ? [{ href: '/reports', label: 'Gestión y Excel', icon: FileSpreadsheet }] : []),
     ...(isAdmin ? [{ href: '/audit', label: 'Auditoría', icon: FileClock }] : []),
@@ -463,8 +466,10 @@ function NewOrderPage() {
   const servicesQuery = useGetServices({ query: { queryKey: getGetServicesQueryKey(), retry: false, refetchInterval: 5_000, refetchOnWindowFocus: true } });
   const services = servicesQuery.data ?? (clerkPubKey ? [] : demoServices);
   const activeServices = services.filter(service => service.active);
+  const currentUser = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
   const create = useCreateOrder();
   const [form, setForm] = useState({ plate: '', customer: '', phone: '', email: '', priceOverride: '' });
+  const [assignedWorkerId, setAssignedWorkerId] = useState('');
   const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>([]);
   const [vehicleSize, setVehicleSize] = useState<typeof VehicleSize[keyof typeof VehicleSize]>(VehicleSize.MEDIANO);
   const [discountType, setDiscountType] = useState<typeof DiscountType[keyof typeof DiscountType] | ''>('');
@@ -546,6 +551,7 @@ function NewOrderPage() {
         phone: form.phone,
         customerEmail: form.email.trim() || null,
         serviceIds: selectedServices.map(service => service.id),
+        assignedWorkerId: assignedWorkerId || null,
         vehicleSize,
         priceOverride: overrideSubtotal,
         discountType: discountType || null,
@@ -572,6 +578,7 @@ function NewOrderPage() {
       <Card className="border-[#dfe2d8] bg-[#faf8f0]">
         <CardHeader><CardTitle className="display-font text-lg text-[#173a32]">Datos del cliente</CardTitle><p className="text-xs text-[#789087]">La patente será el identificador rápido de esta visita.</p></CardHeader>
         <CardContent className="space-y-5">
+          {(currentUser.data?.role === UserRole.ADMIN || currentUser.data?.role === UserRole.SUPERVISOR) && <div className="space-y-2"><Label>Trabajador responsable</Label><WorkerPicker value={assignedWorkerId} onChange={setAssignedWorkerId} branchId={orderBranch?.id} /><p className="text-xs text-[#789087]">Opcional. Puedes asignarlo ahora o después, antes de iniciar el servicio.</p></div>}
           <div className="grid gap-5 sm:grid-cols-2">
             <div><Label htmlFor="plate">Patente</Label><Input id="plate" data-testid="input-order-plate" value={form.plate} onChange={e => update('plate', e.target.value)} placeholder="AB-CD-12" className="mt-2 h-11 bg-[#fbf8ef] uppercase" required /></div>
             <div><Label htmlFor="customer">Nombre cliente</Label><Input id="customer" data-testid="input-order-customer" value={form.customer} onChange={e => update('customer', e.target.value)} placeholder="Nombre y apellido" className="mt-2 h-11 bg-[#fbf8ef]" required /></div>
@@ -784,6 +791,7 @@ function OrderDetailPage() {
       </div>
     </div>
     {notice && <div data-testid="status-order-notice" className="mt-5 flex items-center justify-between rounded-xl border border-[#bcd9c8] bg-[#e4f1e8] px-4 py-3 text-xs font-semibold text-[#2d765e]"><span className="flex items-center gap-2"><Check size={15} /> {notice}</span><button type="button" data-testid="button-dismiss-notice" onClick={() => setNotice('')}><X size={15} /></button></div>}
+    {order && <div className="mt-5 max-w-xl"><OrderAssignment order={order} /></div>}
     <div className="mt-7 grid gap-5 xl:grid-cols-[1.4fr_.8fr]">
       <div className="space-y-5">
         <Card data-testid="card-service-timing" className="border-[#dfe2d8] bg-[#faf8f0]">
@@ -1149,6 +1157,7 @@ function Router() {
       <Route path="/track/:token" component={CustomerStatusPage} />
       <Route path="/worker"><PortalGuard><Redirect to="/workers" /></PortalGuard></Route>
       <Route path="/workers"><PortalGuard><AppShell><WorkerManagementPage /></AppShell></PortalGuard></Route>
+      <Route path="/shifts"><PortalGuard><AppShell><WorkforcePage /></AppShell></PortalGuard></Route>
       <Route path="/branches"><PortalGuard><AppShell><BranchesPage /></AppShell></PortalGuard></Route>
       <Route path="/dashboard"><PortalGuard><AppShell><EditServiceTimesButton /><DashboardPage /></AppShell></PortalGuard></Route>
       <Route path="/reports"><PortalGuard><AppShell><AdminReportsPage /></AppShell></PortalGuard></Route>

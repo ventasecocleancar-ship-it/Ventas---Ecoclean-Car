@@ -3,4 +3,5 @@
 - [Customer notification channel](ecoclean-notifications.md) — send receipts through Gmail only; do not enable WhatsApp automatically.
 - [Sucursales y supervisores](ecoclean-branches.md) — ADMIN assigns each staff member a branch; orders stay with their original branch when people move.
 - [Permisos del catálogo](ecoclean-catalog-permissions.md) — supervisors view services read-only; only ADMIN manages the service catalog.
+- [EcoClean operational shifts](ecoclean-operational-shifts.md) — keep individual and branch shift closure separate from cash, and never auto-finish active work.
 - [Worker invitation access](ecoclean-invitation-access.md) — verify the accepted invitation and actual account role; a signed-in worker may have a missing role, not the wrong session.

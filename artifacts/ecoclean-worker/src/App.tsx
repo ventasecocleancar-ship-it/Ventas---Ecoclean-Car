@@ -11,6 +11,8 @@ import {
   useGetBranchSettings,
   getGetBranchSettingsQueryKey,
   useGetWorkerOrders,
+  useGetWorkerShift,
+  getGetWorkerShiftQueryKey,
   usePairWorkerDevice,
   useStartWorkerService,
 } from '@workspace/api-client-react';
@@ -40,6 +42,7 @@ import {
 } from 'lucide-react';
 import { Link, Redirect, Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { WorkerShiftPanel } from '@/components/WorkerShiftPanel';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
@@ -464,6 +467,7 @@ function OrderCard({
   onAddPartner,
   onFinish,
   busy,
+  startDisabled,
 }: {
   order: WorkerOrder;
   now: number;
@@ -471,6 +475,7 @@ function OrderCard({
   onAddPartner: (id: number, partnerName: string) => void;
   onFinish: (id: number) => void;
   busy: boolean;
+  startDisabled?: boolean;
 }) {
   const [showStartForm, setShowStartForm] = useState(false);
   const [showPartnerForm, setShowPartnerForm] = useState(false);
@@ -499,6 +504,7 @@ function OrderCard({
             </div>
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-[#e9ede6] pt-4">
+            {order.assignedWorkerName && <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#526b5d]"><UserRound size={15} />Responsable: {order.assignedWorkerName}</span>}
             {isActive ? (
               <>
                 <span className="inline-flex items-center gap-2 text-sm text-[#5f7668]"><Users size={16} />{order.workerCount ?? 1} {order.workerCount === 1 ? 'operador' : 'operadores'}{order.workerPartnerName ? ` · ${order.workerPartnerName}` : ''}</span>
@@ -519,7 +525,7 @@ function OrderCard({
           </div>
         </div>
         <div className="flex shrink-0 flex-col gap-2 lg:w-[210px]">
-          {isWaiting && !showStartForm && <button type="button" onClick={() => setShowStartForm(true)} disabled={busy} data-testid={`button-start-${order.id}`} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#315e50] px-5 font-bold text-white transition hover:bg-[#24483d] disabled:opacity-55"><Play size={17} fill="currentColor" />Iniciar servicio</button>}
+          {isWaiting && !showStartForm && <button type="button" onClick={() => setShowStartForm(true)} disabled={busy || startDisabled} data-testid={`button-start-${order.id}`} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#315e50] px-5 font-bold text-white transition hover:bg-[#24483d] disabled:opacity-55"><Play size={17} fill="currentColor" />Iniciar servicio</button>}
           {isActive && <><button type="button" onClick={() => setShowPartnerForm((shown) => !shown)} disabled={busy || order.workerCount === 2} data-testid={`button-add-partner-${order.id}`} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#cfdbd3] bg-white px-4 text-sm font-bold text-[#315e50] transition hover:bg-[#edf2e8] disabled:cursor-not-allowed disabled:opacity-55"><Users size={17} />{order.workerCount === 2 ? 'Equipo completo' : 'Agregar ayudante'}</button><button type="button" onClick={() => onFinish(order.id)} disabled={busy} data-testid={`button-finish-${order.id}`} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#d8e9b2] px-5 font-bold text-[#2c4c3c] transition hover:bg-[#cbe19a] disabled:opacity-55">{busy ? <LoaderCircle size={18} className="animate-spin" /> : <Check size={18} />}Finalizar servicio</button></>}
           {isFinished && <div className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-[#dbe3d8] px-4 text-sm font-semibold text-[#718178]"><CheckCircle2 size={17} />Listo</div>}
           {isWaiting && showStartForm && (
@@ -529,7 +535,7 @@ function OrderCard({
                 {[1, 2].map((count) => <button type="button" key={count} onClick={() => setWorkerCount(count as 1 | 2)} aria-pressed={workerCount === count} data-testid={`button-worker-count-${count}-${order.id}`} className={`min-h-10 rounded-lg border text-xs font-bold ${workerCount === count ? 'border-[#789c4e] bg-[#e5efd3] text-[#365740]' : 'border-[#d5ded3] bg-white text-[#687c73]'}`}>{count} {count === 1 ? 'operador' : 'operadores'}</button>)}
               </div>
               {workerCount === 2 && <input value={partnerName} onChange={(event) => setPartnerName(event.target.value)} maxLength={120} placeholder="Nombre del compañero" aria-label="Nombre del compañero" data-testid={`input-partner-name-${order.id}`} className="mt-2 min-h-10 w-full rounded-lg border border-[#d5ded3] bg-white px-3 text-sm text-[#203c34] placeholder:text-[#9ba79d]" />}
-              <button type="submit" disabled={busy || (workerCount === 2 && !partnerName.trim())} data-testid={`button-confirm-start-${order.id}`} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#315e50] text-sm font-bold text-white disabled:opacity-50"><Play size={15} fill="currentColor" />Confirmar inicio</button>
+              <button type="submit" disabled={busy || startDisabled || (workerCount === 2 && !partnerName.trim())} data-testid={`button-confirm-start-${order.id}`} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#315e50] text-sm font-bold text-white disabled:opacity-50"><Play size={15} fill="currentColor" />Confirmar inicio</button>
             </form>
           )}
           {isActive && showPartnerForm && order.workerCount !== 2 && (
@@ -591,9 +597,10 @@ function WorkerQueue() {
   const orderQueryKey = useMemo(() => ['worker-orders', auth.userId ?? 'signed-out', deviceToken ? 'paired' : 'unpaired'], [auth.userId, deviceToken]);
   const request = useMemo(() => ({ headers: { 'X-EcoClean-Worker-Device': deviceToken ?? '' } }), [deviceToken]);
   const ordersQuery = useGetWorkerOrders({
-    query: { enabled: !!deviceToken, queryKey: orderQueryKey, refetchInterval: 15_000, refetchOnWindowFocus: true },
+    query: { enabled: !!deviceToken, queryKey: orderQueryKey, refetchInterval: 5_000, refetchOnWindowFocus: true },
     request,
   });
+  const workerShift = useGetWorkerShift({ request, query: { enabled: !!deviceToken, queryKey: getGetWorkerShiftQueryKey(), refetchInterval: 5_000, retry: false } });
   const client = useQueryClient();
   const startService = useStartWorkerService({ request });
   const finishService = useFinishWorkerService({ request });
@@ -607,6 +614,10 @@ function WorkerQueue() {
   const active = orders.filter((order) => order.status === 'EN_SERVICIO');
   const finished = orders.filter((order) => ['LISTO', 'ENTREGADO'].includes(order.status));
   const refresh = () => ordersQuery.refetch();
+  const refreshWorkforce = () => {
+    void ordersQuery.refetch();
+    void workerShift.refetch();
+  };
   const begin = (id: number, workerCount: 1 | 2, partnerName: string | null) => {
     setMutationError('');
     startService.mutate(
@@ -677,8 +688,11 @@ function WorkerQueue() {
             <button type="button" onClick={refresh} disabled={ordersQuery.isFetching} aria-label="Actualizar cola" data-testid="button-refresh-orders" className="grid size-[54px] place-items-center rounded-2xl border border-[#dce4d9] bg-[#fffdf7] text-[#607a65] transition hover:bg-[#eaf0e1] disabled:opacity-55"><RefreshCw size={19} className={ordersQuery.isFetching ? 'animate-spin' : ''} /></button>
           </div>
         </section>
+        <div className="mb-5">
+          <WorkerShiftPanel request={request} onChange={refreshWorkforce} />
+        </div>
         <div className="mb-7 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-[#dce5d7] bg-[#e9efe1] px-4 py-3 text-xs text-[#5c735f] sm:px-5">
-          <span className="inline-flex items-center gap-2 font-semibold"><Radio size={15} className="text-[#71904c]" />Actualización automática cada 15 s</span>
+          <span className="inline-flex items-center gap-2 font-semibold"><Radio size={15} className="text-[#71904c]" />Actualización automática cada 5 s</span>
           <span className="hidden h-4 w-px bg-[#cad7c4] sm:block" />
           <span className="inline-flex items-center gap-2"><Timer size={15} />El cronómetro comienza con la hora del servidor</span>
           <span className="ml-auto hidden font-mono-ui text-[10px] tracking-[.1em] text-[#84927f] md:inline">TABLET · OPERADOR</span>
@@ -693,7 +707,7 @@ function WorkerQueue() {
         ) : (
           <div className="space-y-9">
             {active.length > 0 && <section aria-labelledby="active-heading"><div className="mb-4 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl bg-[#dce9c8] text-[#537044]"><Activity size={18} /></div><div><h2 id="active-heading" className="text-lg font-bold tracking-[-.025em]">En curso</h2><p className="text-xs text-[#849186]">El cronómetro corre en tiempo real</p></div><span className="ml-auto rounded-full bg-[#e8efd9] px-2.5 py-1 font-mono-ui text-[10px] font-bold text-[#597546]">{active.length}</span></div><div className="space-y-3">{active.map((order) => <OrderCard key={order.id} order={order} now={now} onStart={begin} onAddPartner={addHelper} onFinish={finish} busy={mutationBusy} />)}</div></section>}
-            {waiting.length > 0 && <section aria-labelledby="waiting-heading"><div className="mb-4 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl bg-[#f0e8d9] text-[#987142]"><Clock3 size={18} /></div><div><h2 id="waiting-heading" className="text-lg font-bold tracking-[-.025em]">Esperando inicio</h2><p className="text-xs text-[#849186]">Ordenados según llegada al centro</p></div><span className="ml-auto rounded-full bg-[#f2eadb] px-2.5 py-1 font-mono-ui text-[10px] font-bold text-[#92703f]">{waiting.length}</span></div><div className="space-y-3">{waiting.map((order) => <OrderCard key={order.id} order={order} now={now} onStart={begin} onAddPartner={addHelper} onFinish={finish} busy={mutationBusy} />)}</div></section>}
+            {waiting.length > 0 && <section aria-labelledby="waiting-heading"><div className="mb-4 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl bg-[#f0e8d9] text-[#987142]"><Clock3 size={18} /></div><div><h2 id="waiting-heading" className="text-lg font-bold tracking-[-.025em]">Esperando inicio</h2><p className="text-xs text-[#849186]">Ordenados según llegada al centro</p></div><span className="ml-auto rounded-full bg-[#f2eadb] px-2.5 py-1 font-mono-ui text-[10px] font-bold text-[#92703f]">{waiting.length}</span></div><div className="space-y-3">{waiting.map((order) => <OrderCard key={order.id} order={order} now={now} onStart={begin} onAddPartner={addHelper} onFinish={finish} busy={mutationBusy} startDisabled={Boolean(!workerShift.data?.currentShift || (order.assignedWorkerId && order.assignedWorkerId !== auth.userId))} />)}</div></section>}
             {finished.length > 0 && <section aria-labelledby="finished-heading"><div className="mb-4 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl bg-[#e6ebe6] text-[#718278]"><CheckCircle2 size={18} /></div><div><h2 id="finished-heading" className="text-lg font-bold tracking-[-.025em]">Completados</h2><p className="text-xs text-[#849186]">Servicios finalizados de la cola</p></div><span className="ml-auto rounded-full bg-[#e8ede9] px-2.5 py-1 font-mono-ui text-[10px] font-bold text-[#738278]">{finished.length}</span></div><div className="space-y-3">{finished.map((order) => <OrderCard key={order.id} order={order} now={now} onStart={begin} onAddPartner={addHelper} onFinish={finish} busy={mutationBusy} />)}</div></section>}
           </div>
         )}
