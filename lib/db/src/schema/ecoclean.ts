@@ -140,6 +140,13 @@ export const managementSettings = pgTable("ecoclean_management_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const branchSettings = pgTable("ecoclean_branch_settings", {
+  id: integer("id").primaryKey().default(1),
+  name: text("name").notNull(),
+  address: text("address").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const auditEvents = pgTable("ecoclean_audit_events", {
   id: serial("id").primaryKey(),
   action: text("action").notNull(),

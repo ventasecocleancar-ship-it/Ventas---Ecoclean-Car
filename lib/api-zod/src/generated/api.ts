@@ -1199,6 +1199,47 @@ export const UpdateOrderStatusResponse = zod.object({
 
 
 /**
+ * @summary Get operating branch for software and tablet
+ */
+export const getBranchSettingsResponseNameMax = 100;
+
+export const getBranchSettingsResponseAddressMax = 250;
+
+
+
+export const GetBranchSettingsResponse = zod.object({
+  "name": zod.string().min(1).max(getBranchSettingsResponseNameMax),
+  "address": zod.string().max(getBranchSettingsResponseAddressMax)
+})
+
+
+/**
+ * @summary Update branch as ADMIN
+ */
+export const updateBranchSettingsBodyNameMax = 100;
+
+export const updateBranchSettingsBodyAddressMax = 250;
+
+
+
+export const UpdateBranchSettingsBody = zod.object({
+  "name": zod.string().min(1).max(updateBranchSettingsBodyNameMax),
+  "address": zod.string().max(updateBranchSettingsBodyAddressMax)
+})
+
+export const updateBranchSettingsResponseNameMax = 100;
+
+export const updateBranchSettingsResponseAddressMax = 250;
+
+
+
+export const UpdateBranchSettingsResponse = zod.object({
+  "name": zod.string().min(1).max(updateBranchSettingsResponseNameMax),
+  "address": zod.string().max(updateBranchSettingsResponseAddressMax)
+})
+
+
+/**
  * @summary Get backup notification settings
  */
 export const GetNotificationSettingsResponse = zod.object({

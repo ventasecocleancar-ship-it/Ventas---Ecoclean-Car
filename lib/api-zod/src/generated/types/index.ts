@@ -10,6 +10,7 @@ export * from './auditEvent';
 export * from './auditEventSeverity';
 export * from './backupNotificationStatus';
 export * from './bootstrapStatus';
+export * from './branchSettings';
 export * from './currentUser';
 export * from './customerOrderStatus';
 export * from './dashboard';

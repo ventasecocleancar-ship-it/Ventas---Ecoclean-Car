@@ -19,6 +19,8 @@ import {
   GetWorkerTeamResponse,
   RegenerateWorkerPairingLinkParams,
   RevokeWorkerDeviceParams,
+  UpdateBranchSettingsBody,
+  GetBranchSettingsResponse,
 } from "@workspace/api-zod";
 import { db } from "@workspace/db";
 import {
@@ -36,6 +38,7 @@ import {
   importedSales,
   notificationSettings,
   managementSettings,
+  branchSettings,
   orders,
   services,
   workerDeviceBindings,
@@ -772,7 +775,8 @@ router.use(async (req, res, next): Promise<void> => {
     res.status(403).json({ error: "Solo una cuenta OPERADOR puede usar el portal del trabajador" });
     return;
   }
-  if (actor.role === "OPERADOR" && req.path !== "/me" && !workerPairing && !workerOperations) {
+  const branchRead = req.method === "GET" && req.path === "/settings/branch";
+  if (actor.role === "OPERADOR" && req.path !== "/me" && !branchRead && !workerPairing && !workerOperations) {
     res.status(403).json({ error: "La cuenta de operador solo puede acceder a la tablet del trabajador" });
     return;
   }
@@ -1962,6 +1966,27 @@ router.get("/audit", async (req, res) => {
   if (!admin) return;
   const rows = await db.select().from(auditEvents).orderBy(desc(auditEvents.timestamp)).limit(100);
   res.json(rows.map(serializeAudit));
+});
+
+router.get("/settings/branch", async (_req, res): Promise<void> => {
+  const [branch] = await db.select().from(branchSettings).where(eq(branchSettings.id, 1)).limit(1);
+  res.set("Cache-Control", "no-store");
+  res.json(GetBranchSettingsResponse.parse(branch ?? { name: "Vitacura", address: "Av. Nueva Costanera 3900 · Santiago" }));
+});
+
+router.put("/settings/branch", async (req, res): Promise<void> => {
+  const actor = await requireAdmin(req, res);
+  if (!actor) return;
+  const parsed = UpdateBranchSettingsBody.safeParse(req.body);
+  if (!parsed.success || !parsed.data.name.trim()) {
+    res.status(400).json({ error: "Indica un nombre válido para la sucursal" });
+    return;
+  }
+  const data = { name: parsed.data.name.trim(), address: parsed.data.address.trim(), updatedAt: new Date() };
+  const [saved] = await db.insert(branchSettings).values({ id: 1, ...data })
+    .onConflictDoUpdate({ target: branchSettings.id, set: data }).returning();
+  await addAudit(actor.userId, "SUCURSAL_ACTUALIZADA", `Sucursal configurada: ${saved.name}`);
+  res.json(GetBranchSettingsResponse.parse(saved));
 });
 
 router.get("/settings/notifications", async (req, res) => {

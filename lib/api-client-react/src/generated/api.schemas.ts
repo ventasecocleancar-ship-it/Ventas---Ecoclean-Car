@@ -5,6 +5,16 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface BranchSettings {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /** @maxLength 250 */
+  address: string;
+}
+
 export interface HealthStatus {
   status: string;
 }

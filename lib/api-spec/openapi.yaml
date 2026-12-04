@@ -549,6 +549,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Order"
+  /settings/branch:
+    get:
+      operationId: getBranchSettings
+      tags: [users]
+      summary: Get operating branch for software and tablet
+      responses:
+        "200":
+          description: Current branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettings"
+    put:
+      operationId: updateBranchSettings
+      tags: [users]
+      summary: Update branch as ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BranchSettings"
+      responses:
+        "200":
+          description: Saved branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettings"
+        "403":
+          description: Only ADMIN can edit the branch
   /settings/notifications:
     get:
       operationId: getNotificationSettings
@@ -689,6 +720,12 @@ components:
         type: string
         minLength: 64
   schemas:
+    BranchSettings:
+      type: object
+      required: [name, address]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        address: { type: string, maxLength: 250 }
     HealthStatus:
       type: object
       properties:

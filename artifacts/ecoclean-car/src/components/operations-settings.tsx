@@ -1,0 +1,114 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  getGetBranchSettingsQueryKey, getGetServicesQueryKey, useGetBranchSettings,
+  useGetCurrentUser, useGetServices, useUpdateBranchSettings, useUpdateService,
+  type Service,
+} from '@workspace/api-client-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+
+export function BranchName() {
+  const query = useGetBranchSettings({ query: { queryKey: getGetBranchSettingsQueryKey(), refetchInterval: 15_000, retry: false } });
+  return <>{query.data?.name ?? 'Sucursal'}</>;
+}
+
+export function BranchSettingsCard() {
+  const query = useGetBranchSettings({ query: { queryKey: getGetBranchSettingsQueryKey(), retry: false, refetchInterval: 15_000 } });
+  const account = useGetCurrentUser();
+  const canEdit = account.data?.role === 'ADMIN';
+  const save = useUpdateBranchSettings();
+  const client = useQueryClient();
+  const [form, setForm] = useState({ name: '', address: '' });
+  const [dirty, setDirty] = useState(false);
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (query.data && !dirty) setForm(query.data);
+  }, [query.data, dirty]);
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    setNotice('');
+    save.mutate({ data: { name: form.name.trim(), address: form.address.trim() } }, {
+      onSuccess: data => {
+        client.setQueryData(getGetBranchSettingsQueryKey(), data);
+        setForm(data);
+        setDirty(false);
+        setNotice('Sucursal guardada. La tablet se actualizará automáticamente en hasta 15 segundos.');
+      },
+      onError: () => setNotice('No se pudo guardar la sucursal. Verifica tu conexión y tu acceso ADMIN.'),
+    });
+  }
+  return <Card className="border-[#dfe2d8] bg-[#faf8f0]">
+    <CardHeader><CardTitle className="text-lg text-[#173a32]">Sucursal activa</CardTitle>
+      <p className="text-xs text-[#71877e]">Nombre y dirección compartidos por este sistema y sus tablets. Solo ADMIN puede editarlos.</p>
+    </CardHeader>
+    <CardContent>
+      {query.isError ? <p role="alert">No se pudo cargar la sucursal. <button onClick={() => query.refetch()} className="underline">Reintentar</button></p> :
+        <form onSubmit={submit} className="space-y-4">
+          <div><Label htmlFor="branch-name">Nombre de la sucursal</Label>
+            <Input id="branch-name" data-testid="input-branch-name" required maxLength={100} disabled={!canEdit || query.isLoading || save.isPending} value={form.name} onChange={e => { setDirty(true); setForm({ ...form, name: e.target.value }); }} className="mt-2" /></div>
+          <div><Label htmlFor="branch-address">Dirección</Label>
+            <Input id="branch-address" data-testid="input-branch-address" maxLength={250} disabled={!canEdit || query.isLoading || save.isPending} value={form.address} onChange={e => { setDirty(true); setForm({ ...form, address: e.target.value }); }} className="mt-2" /></div>
+          {canEdit && <Button type="submit" data-testid="button-save-branch" disabled={save.isPending || !dirty || !form.name.trim()} className="bg-[#1e6b58] text-white">{save.isPending ? 'Guardando…' : 'Guardar sucursal'}</Button>}
+        </form>}
+      {notice && <p role="status" className="mt-3 text-sm text-[#285c4d]">{notice}</p>}
+    </CardContent>
+  </Card>;
+}
+
+export function ServiceTimesCard() {
+  const account = useGetCurrentUser();
+  const services = useGetServices({ query: { queryKey: getGetServicesQueryKey(), retry: false, refetchInterval: 15_000 } });
+  if (account.data?.role !== 'ADMIN') return null;
+  return <Card className="mb-5 border-[#dfe2d8] bg-[#faf8f0]">
+    <CardHeader><CardTitle className="text-lg text-[#173a32]">Tiempos de servicio</CardTitle>
+      <p className="text-sm text-[#71877e]">Define los minutos para una persona. Las nuevas órdenes llevan este tiempo automáticamente a la tablet, sin configurarla de nuevo.</p>
+      <p className="text-xs text-[#71877e]">No cambia órdenes ya creadas ni reinicia servicios en curso. Con dos trabajadores se aplica el ajuste automático de tiempo.</p>
+    </CardHeader>
+    <CardContent className="space-y-3">
+      {services.isLoading && <p>Cargando tiempos…</p>}
+      {services.isError && <p role="alert">No se pudieron cargar los servicios. <button className="underline" onClick={() => services.refetch()}>Reintentar</button></p>}
+      {services.data?.filter(service => service.active).map(service => <ServiceTimeRow key={service.id} service={service} />)}
+      {services.data?.filter(service => service.active).length === 0 && <p>No hay servicios activos. Agrégalos desde Servicios.</p>}
+    </CardContent>
+  </Card>;
+}
+
+function ServiceTimeRow({ service }: { service: Service }) {
+  const [minutes, setMinutes] = useState(service.estimatedMinutes?.toString() ?? '');
+  const [dirty, setDirty] = useState(false);
+  const [notice, setNotice] = useState('');
+  const save = useUpdateService();
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!dirty) setMinutes(service.estimatedMinutes?.toString() ?? '');
+  }, [service.estimatedMinutes, dirty]);
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const value = Number(minutes);
+    if (!Number.isInteger(value) || value < 1 || value > 1440) {
+      setNotice('Ingresa entre 1 y 1440 minutos enteros.');
+      return;
+    }
+    setNotice('');
+    save.mutate({ id: service.id, data: { estimatedMinutes: value } }, {
+      onSuccess: () => {
+        setDirty(false);
+        client.invalidateQueries({ queryKey: getGetServicesQueryKey() });
+        setNotice('Tiempo guardado para nuevas órdenes.');
+      },
+      onError: () => setNotice('No se pudo guardar el tiempo. Inténtalo nuevamente.'),
+    });
+  }
+  return <form onSubmit={submit} className="rounded-xl border border-[#dfe2d8] p-3">
+    <div className="flex flex-wrap items-end gap-3">
+      <div className="min-w-40 flex-1"><Label htmlFor={`service-time-${service.id}`}>{service.name}</Label>
+        <p className="mt-1 text-xs text-[#71877e]">{service.estimatedMinutes == null ? 'Sin tiempo configurado' : `${service.estimatedMinutes} minutos · una persona`}</p></div>
+      <div><Label htmlFor={`service-time-${service.id}`}>Minutos</Label><Input id={`service-time-${service.id}`} data-testid={`input-service-time-${service.id}`} className="mt-1 w-24" type="number" min={1} max={1440} step={1} required value={minutes} disabled={save.isPending} onChange={e => { setDirty(true); setMinutes(e.target.value); setNotice(''); }} /></div>
+      <Button data-testid={`button-save-service-time-${service.id}`} disabled={!dirty || save.isPending} className="bg-[#1e6b58] text-white">{save.isPending ? 'Guardando…' : 'Guardar'}</Button>
+    </div>
+    {notice && <p role="status" className="mt-2 text-xs text-[#285c4d]">{notice}</p>}
+  </form>;
+}

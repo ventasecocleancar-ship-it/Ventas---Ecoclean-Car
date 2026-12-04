@@ -8,6 +8,8 @@ import {
   useAddWorkerPartner,
   useFinishWorkerService,
   useGetCurrentUser,
+  useGetBranchSettings,
+  getGetBranchSettingsQueryKey,
   useGetWorkerOrders,
   usePairWorkerDevice,
   useStartWorkerService,
@@ -579,6 +581,7 @@ function EmptyQueue() {
 }
 
 function WorkerQueue() {
+  const branch = useGetBranchSettings({ query: { queryKey: getGetBranchSettingsQueryKey(), refetchInterval: 15_000, retry: false } });
   const auth = useAuth();
   const { signOut } = useClerk();
   const [now, setNow] = useState(Date.now());
@@ -645,7 +648,9 @@ function WorkerQueue() {
     <main className="min-h-[100dvh] bg-[#f4f2e8] text-[#203c34]">
       <header className="sticky top-0 z-20 border-b border-[#dce5da] bg-[#f8f7ef]/95 backdrop-blur-md">
         <div className="mx-auto flex min-h-[76px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-7 lg:px-10">
-          <Link href="/" className="flex items-center gap-3 text-[#25483d] no-underline" data-testid="link-worker-brand"><BrandMark /></Link>
+          <div className="min-w-0"><Link href="/" className="flex items-center gap-3 text-[#25483d] no-underline" data-testid="link-worker-brand"><BrandMark /></Link>
+            <p data-testid="text-worker-branch" className="max-w-64 truncate pb-1 text-xs font-semibold text-[#607a65]">{branch.data?.name ?? 'Sucursal'}{branch.isError ? ' · Sin conexión' : ''}</p>
+          </div>
           <div className="flex items-center gap-2 sm:gap-3">
             <div className="hidden items-center gap-2 rounded-full border border-[#d6e0cf] bg-[#edf2e6] px-3 py-2 text-xs font-bold text-[#597646] sm:flex"><span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-[#82a44e] opacity-50" /><span className="relative inline-flex size-2 rounded-full bg-[#789b49]" /></span>En línea</div>
             <button type="button" onClick={() => setLocation('/pair')} data-testid="button-repair-device" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#cfdbd3] bg-[#fffdf7] px-3 text-sm font-semibold text-[#526c5e] hover:bg-[#edf2e8] sm:px-4"><MonitorSmartphone size={16} /><span className="hidden sm:inline">Dispositivo</span></button>
