@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetBranchSettingsQueryKey, getGetServicesQueryKey, useGetBranchSettings,
@@ -10,6 +10,27 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+
+export function EditBranchLocationButton() {
+  const account = useGetCurrentUser();
+  const [open, setOpen] = useState(false);
+  if (account.data?.role !== 'ADMIN') return null;
+  return <>
+    <Button type="button" variant="outline" data-testid="button-edit-branch-location"
+      onClick={() => setOpen(true)} className="shrink-0 rounded-xl border-[#ccd9d1] px-3 text-xs font-bold text-[#285c4d]">
+      Editar ubicación
+    </Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto bg-[#f3f1e8] text-[#173a32] sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Editar ubicación de la sucursal</DialogTitle>
+          <DialogDescription>Los cambios del ADMIN se reflejan en el sistema del supervisor y en la tablet.</DialogDescription>
+        </DialogHeader>
+        <BranchSettingsCard />
+      </DialogContent>
+    </Dialog>
+  </>;
+}
 
 export function EditServiceTimesButton() {
   const account = useGetCurrentUser();
@@ -38,6 +59,7 @@ export function BranchName() {
 }
 
 export function BranchSettingsCard() {
+  const idPrefix = useId();
   const query = useGetBranchSettings({ query: { queryKey: getGetBranchSettingsQueryKey(), retry: false, refetchInterval: 15_000 } });
   const account = useGetCurrentUser();
   const canEdit = account.data?.role === 'ADMIN';
@@ -67,12 +89,13 @@ export function BranchSettingsCard() {
       <p className="text-xs text-[#71877e]">Nombre y dirección compartidos por este sistema y sus tablets. Solo ADMIN puede editarlos.</p>
     </CardHeader>
     <CardContent>
+      {account.data && !canEdit && <p data-testid="status-branch-readonly" className="mb-4 rounded-lg bg-[#e4efe9] p-3 text-xs text-[#285c4d]">Vista de solo lectura. El ADMIN puede cambiar esta ubicación desde el botón “Editar ubicación”.</p>}
       {query.isError ? <p role="alert">No se pudo cargar la sucursal. <button onClick={() => query.refetch()} className="underline">Reintentar</button></p> :
         <form onSubmit={submit} className="space-y-4">
-          <div><Label htmlFor="branch-name">Nombre de la sucursal</Label>
-            <Input id="branch-name" data-testid="input-branch-name" required maxLength={100} disabled={!canEdit || query.isLoading || save.isPending} value={form.name} onChange={e => { setDirty(true); setForm({ ...form, name: e.target.value }); }} className="mt-2" /></div>
-          <div><Label htmlFor="branch-address">Dirección</Label>
-            <Input id="branch-address" data-testid="input-branch-address" maxLength={250} disabled={!canEdit || query.isLoading || save.isPending} value={form.address} onChange={e => { setDirty(true); setForm({ ...form, address: e.target.value }); }} className="mt-2" /></div>
+          <div><Label htmlFor={`${idPrefix}-branch-name`}>Nombre de la sucursal</Label>
+            <Input id={`${idPrefix}-branch-name`} data-testid="input-branch-name" required maxLength={100} disabled={!canEdit || query.isLoading || save.isPending} value={form.name} onChange={e => { setDirty(true); setForm({ ...form, name: e.target.value }); }} className="mt-2" /></div>
+          <div><Label htmlFor={`${idPrefix}-branch-address`}>Dirección</Label>
+            <Input id={`${idPrefix}-branch-address`} data-testid="input-branch-address" maxLength={250} disabled={!canEdit || query.isLoading || save.isPending} value={form.address} onChange={e => { setDirty(true); setForm({ ...form, address: e.target.value }); }} className="mt-2" /></div>
           {canEdit && <Button type="submit" data-testid="button-save-branch" disabled={save.isPending || !dirty || !form.name.trim()} className="bg-[#1e6b58] text-white">{save.isPending ? 'Guardando…' : 'Guardar sucursal'}</Button>}
         </form>}
       {notice && <p role="status" className="mt-3 text-sm text-[#285c4d]">{notice}</p>}
