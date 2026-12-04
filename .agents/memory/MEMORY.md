@@ -1,3 +1,4 @@
 - [EcoClean audit model](ecoclean-audit-model.md) — preserve order history and record every operational, price, payment, and cancellation action as an audit event.
 - [EcoClean team timing](ecoclean-team-timing.md) — one helper changes the remaining single-worker estimate to two-thirds, without resetting actual start time.
+- [Customer notification channel](ecoclean-notifications.md) — send receipts through Gmail only; do not enable WhatsApp automatically.
 - [Worker invitation access](ecoclean-invitation-access.md) — verify the accepted invitation and actual account role; a signed-in worker may have a missing role, not the wrong session.
