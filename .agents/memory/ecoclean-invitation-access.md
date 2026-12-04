@@ -14,3 +14,9 @@ Clear the previous account's query cache before mounting authenticated child que
 **Why:** Clearing the cache on the initial identity resolution aborted an in-flight permissions request and left direct sign-in/worker navigation loading indefinitely, even with the correct role.
 
 **How to apply:** Gate query consumers until the cache belongs to the resolved identity. Verify full-page entry as well as navigation from the public home; the latter can hide this race.
+
+Keep the main administrative sign-in reachable while an operator session is active, with an explicit account-switch action rather than an automatic return to the tablet.
+
+**Why:** The owner uses the same browser to review both portals; a dashboard link alone could not escape the operator-to-tablet redirect.
+
+**How to apply:** Administrative destinations may offer switching accounts, but must never grant an operator administrative permissions. Switching sessions must preserve the tablet's existing device binding.

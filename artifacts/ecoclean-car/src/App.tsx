@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ClerkProvider, Show, SignIn, SignUp, useClerk } from '@clerk/react';
+import { ClerkProvider, Show, SignIn, SignUp, useAuth, useClerk, useUser } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import {
@@ -192,7 +192,50 @@ function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' }) {
 }
 
 function ClerkSignInPage() {
-  return <div className="app-grid flex min-h-[100dvh] items-center justify-center px-4 py-10"><SignIn routing="path" path={`${basePath}/sign-in`} /></div>;
+  const auth = useAuth();
+  const { user } = useUser();
+  const { signOut } = useClerk();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const currentUser = useGetCurrentUser({
+    query: {
+      enabled: auth.isLoaded && !!auth.isSignedIn,
+      queryKey: [...getGetCurrentUserQueryKey(), auth.userId ?? 'signed-out'],
+      retry: false,
+    },
+  });
+  if (!auth.isLoaded) return <div className="app-grid grid min-h-[100dvh] place-items-center text-sm text-[#355d50]">Verificando sesión…</div>;
+  if (!auth.isSignedIn) {
+    return <div className="app-grid flex min-h-[100dvh] flex-col items-center justify-center gap-5 px-4 py-10">
+      <p className="text-sm font-bold text-[#355d50]">Acceso al sistema administrativo</p>
+      <SignIn routing="path" path={`${basePath}/sign-in`} forceRedirectUrl={`${basePath}/dashboard`} />
+    </div>;
+  }
+  const operator = currentUser.data?.role === UserRole.OPERADOR;
+  return <main className="app-grid grid min-h-[100dvh] place-items-center px-4 py-10">
+    <section className="w-full max-w-md rounded-3xl border border-[#d7ded5] bg-[#f8f4e9] p-7 text-center shadow-lg sm:p-9">
+      <Logo />
+      <h1 className="display-font mt-6 text-2xl font-bold text-[#173a32]">Sistema administrativo</h1>
+      <p className="mt-4 text-sm leading-6 text-[#668279]">
+        {operator ? 'Tienes abierta la cuenta del trabajador. Para entrar a administración, cambia a tu cuenta ADMIN.' : 'Hay una cuenta abierta en este navegador. Puedes continuar con ella o ingresar con otra cuenta.'}
+      </p>
+      <p className="mt-3 break-all text-sm font-bold text-[#355d50]" data-testid="text-admin-current-account">{user?.primaryEmailAddress?.emailAddress}</p>
+      {currentUser.isError && <p role="alert" className="mt-3 text-sm text-[#a64a30]">No pudimos verificar los permisos de esta cuenta. Puedes cambiar de cuenta o actualizar la página.</p>}
+      <Button type="button" disabled={busy} data-testid="button-switch-admin-account" className="mt-6 min-h-12 w-full rounded-xl bg-[#1e6b58] font-bold text-white hover:bg-[#285c4d]" onClick={async () => {
+        setBusy(true);
+        setError('');
+        try {
+          await signOut({ redirectUrl: `${basePath}/sign-in` });
+        } catch {
+          setBusy(false);
+          setError('No se pudo cerrar la sesión. Inténtalo nuevamente.');
+        }
+      }}>{busy ? 'Cerrando sesión…' : 'Cambiar de cuenta e ingresar como ADMIN'}</Button>
+      <p className="mt-3 text-xs leading-5 text-[#71877e]">Cierra la sesión actual en este navegador. No elimina la cuenta ni desvincula la tablet.</p>
+      {!operator && currentUser.data && <Link href="/dashboard" className="mt-5 inline-block text-sm font-bold text-[#1e6b58] underline">Continuar con la cuenta actual</Link>}
+      {error && <p role="alert" className="mt-3 text-sm text-[#a64a30]">{error}</p>}
+    </section>
+  </main>;
 }
 
 function ClerkSignUpPage() {
@@ -231,6 +274,7 @@ function PortalGuard({ children }: { children: ReactNode }) {
   return <><Show when="signed-in">
     {currentUser.isLoading ? <div className="app-grid flex min-h-[60vh] items-center justify-center"><p className="rounded-2xl bg-[#faf8f0] px-5 py-4 text-sm font-semibold text-[#668279]">Verificando permisos…</p></div>
       : currentUser.isError || !currentUser.data ? <div role="alert" className="m-6 rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">No pudimos validar tu acceso. Actualiza la página o vuelve a ingresar.</div>
+          : currentUser.data.role === UserRole.OPERADOR && ['/dashboard', '/reports', '/audit', '/settings', '/workers'].includes(location) ? <Redirect to="/sign-in" />
           : currentUser.data.role === UserRole.OPERADOR ? <WorkerPortalRedirect />
           : currentUser.data.role !== UserRole.ADMIN && (location === '/dashboard' || location === '/reports' || location === '/audit') ? <Redirect to="/orders" />
           : location === '/workers' && currentUser.data.role !== UserRole.ADMIN && currentUser.data.role !== UserRole.SUPERVISOR ? <Redirect to="/orders" />
