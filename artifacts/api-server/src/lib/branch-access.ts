@@ -1,5 +1,5 @@
-import { and, eq, inArray, or, sql } from "drizzle-orm";
-import { db, branches, branchSettings, staffBranchAssignments, orders, auditEvents } from "@workspace/db";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { db, branches, branchSettings, staffBranchAssignments, orders, auditEvents, workerShifts, branchShifts } from "@workspace/db";
 import type { Request } from "express";
 
 export const requestBranchIds = new WeakMap<Request, number>();
@@ -41,6 +41,9 @@ export async function currentBranch(req: Request) {
 }
 
 export async function branchHasActiveOrders(branchId: number) {
+  const [shift] = await db.select({ id: branchShifts.id }).from(branchShifts)
+    .where(and(eq(branchShifts.branchId, branchId), isNull(branchShifts.closedAt))).limit(1);
+  if (shift) return true;
   const [order] = await db.select({ id: orders.id }).from(orders).where(and(
     eq(orders.branchId, branchId),
     inArray(orders.status, ["INGRESADO", "EN_SERVICIO", "LISTO", "PENDIENTE_DE_PAGO", "PAGADO"]),
@@ -49,6 +52,9 @@ export async function branchHasActiveOrders(branchId: number) {
 }
 
 export async function workerHasLiveService(userId: string, displayName: string, branchId: number) {
+  const [shift] = await db.select({ id: workerShifts.id }).from(workerShifts)
+    .where(and(eq(workerShifts.userId, userId), isNull(workerShifts.closedAt))).limit(1);
+  if (shift) return true;
   const name = displayName.trim().toLowerCase();
   const [active] = await db.select({ id: orders.id }).from(orders)
     .leftJoin(auditEvents, eq(auditEvents.orderId, orders.id))

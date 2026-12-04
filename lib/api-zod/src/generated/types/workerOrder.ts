@@ -9,6 +9,12 @@ import type { OrderStatus } from './orderStatus';
 import type { WorkerOrderWorkerCount } from './workerOrderWorkerCount';
 
 export interface WorkerOrder {
+  /** @nullable */
+  assignedWorkerId?: string | null;
+  /** @nullable */
+  assignedWorkerName?: string | null;
+  /** @nullable */
+  workerUserId?: string | null;
   id: number;
   number: string;
   plate: string;

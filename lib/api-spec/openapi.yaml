@@ -772,6 +772,105 @@ paths:
       responses:
         "204":
           description: User deleted
+  /workforce:
+    get:
+      operationId: getWorkforce
+      tags: [Workforce]
+      parameters:
+        - name: branchId
+          in: query
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Turnos de la sucursal y su historial operativo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkforceOverview" }
+  /workforce/branch/open:
+    post:
+      operationId: openBranchShift
+      tags: [Workforce]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BranchShiftInput" }
+      responses:
+        "201":
+          description: Turno de sucursal abierto
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationalShift" }
+  /workforce/branch/close:
+    post:
+      operationId: closeBranchShift
+      tags: [Workforce]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BranchShiftInput" }
+      responses:
+        "200":
+          description: Cierre operativo registrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationalShift" }
+  /worker/shift:
+    get:
+      operationId: getWorkerShift
+      tags: [Workforce]
+      responses:
+        "200":
+          description: Turno individual y resumen
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkerShiftOverview" }
+  /worker/shift/open:
+    post:
+      operationId: openWorkerShift
+      tags: [Workforce]
+      responses:
+        "201":
+          description: Turno individual iniciado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationalShift" }
+  /worker/shift/close:
+    post:
+      operationId: closeWorkerShift
+      tags: [Workforce]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ShiftNotesInput" }
+      responses:
+        "200":
+          description: Turno individual cerrado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationalShift" }
+  /orders/{id}/assignment:
+    put:
+      operationId: assignOrderWorker
+      tags: [Workforce]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkerAssignmentInput" }
+      responses:
+        "200":
+          description: Responsable actualizado antes del inicio
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
 components:
   parameters:
     OrderId:
@@ -788,6 +887,64 @@ components:
         type: string
         minLength: 64
   schemas:
+    ShiftSummary:
+      type: object
+      required: [completed, pending, active, serviceMinutes, orderNumbers, pendingOrderNumbers]
+      properties:
+        completed: { type: integer }
+        pending: { type: integer }
+        active: { type: integer }
+        serviceMinutes: { type: integer }
+        orderNumbers: { type: array, items: { type: string } }
+        pendingOrderNumbers: { type: array, items: { type: string } }
+    OperationalShift:
+      type: object
+      required: [id, branchId, branchName, workerName, openedAt, closedAt, notes, summary]
+      properties:
+        id: { type: integer }
+        branchId: { type: integer }
+        branchName: { type: string }
+        workerName: { type: string }
+        userId: { type: ["string", "null"] }
+        openedAt: { type: string, format: date-time }
+        closedAt: { type: ["string", "null"], format: date-time }
+        notes: { type: string }
+        summary: { $ref: "#/components/schemas/ShiftSummary" }
+    WorkforceOverview:
+      type: object
+      required: [branchId, branchName, branchShift, branchHistory, workerShifts, openWorkerCount]
+      properties:
+        branchId: { type: integer }
+        branchName: { type: string }
+        branchShift: { anyOf: [{ $ref: "#/components/schemas/OperationalShift" }, { type: "null" }] }
+        branchHistory: { type: array, items: { $ref: "#/components/schemas/OperationalShift" } }
+        workerShifts: { type: array, items: { $ref: "#/components/schemas/OperationalShift" } }
+        openWorkerCount: { type: integer }
+    WorkerShiftOverview:
+      type: object
+      required: [currentShift, history, branchOpen]
+      properties:
+        currentShift: { anyOf: [{ $ref: "#/components/schemas/OperationalShift" }, { type: "null" }] }
+        history: { type: array, items: { $ref: "#/components/schemas/OperationalShift" } }
+        branchOpen: { type: boolean }
+    BranchShiftInput:
+      type: object
+      required: [branchId]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        expectedShiftId: { type: integer, minimum: 1 }
+        notes: { type: string, maxLength: 2000 }
+    ShiftNotesInput:
+      type: object
+      required: [expectedShiftId]
+      properties:
+        expectedShiftId: { type: integer, minimum: 1 }
+        notes: { type: string, maxLength: 2000 }
+    WorkerAssignmentInput:
+      type: object
+      required: [workerId]
+      properties:
+        workerId: { type: ["string", "null"], minLength: 1 }
     BranchSettings:
       type: object
       required: [name, address]
@@ -892,6 +1049,9 @@ components:
       type: object
       required: [id, number, plate, customer, phone, customerEmail, receiptEmailStatus, receiptSentAt, serviceId, serviceName, estimatedMinutes, serviceStartedAt, estimatedFinishAt, serviceFinishedAt, actualDurationMinutes, workerCount, workerName, workerPartnerName, vehicleSize, subtotal, discountType, discountValue, discountAmount, price, backupNotificationStatus, backupNotificationEmail, backupNotifiedAt, status, createdAt, updatedAt, enteredBy, lastActionBy, paymentMethod, barcode]
       properties:
+        assignedWorkerId: { type: ["string", "null"] }
+        assignedWorkerName: { type: ["string", "null"] }
+        workerUserId: { type: ["string", "null"] }
         branchId: { type: integer }
         branchName: { type: string }
         id: { type: integer }
@@ -940,6 +1100,9 @@ components:
       type: object
       required: [id, number, plate, customer, serviceName, status, estimatedMinutes, serviceStartedAt, estimatedFinishAt, serviceFinishedAt, actualDurationMinutes, workerCount, workerName, workerPartnerName, createdAt, updatedAt]
       properties:
+        assignedWorkerId: { type: ["string", "null"] }
+        assignedWorkerName: { type: ["string", "null"] }
+        workerUserId: { type: ["string", "null"] }
         id: { type: integer }
         number: { type: string }
         plate: { type: string }
@@ -972,6 +1135,7 @@ components:
       type: object
       required: [id, email, displayName, status, deviceBound, deviceName, pairingExpiresAt]
       properties:
+        branchId: { type: integer }
         id: { type: string }
         email: { type: string, format: email }
         displayName: { type: string }
@@ -1046,6 +1210,7 @@ components:
       type: object
       required: [plate, customer, phone, serviceIds, vehicleSize]
       properties:
+        assignedWorkerId: { type: ["string", "null"], minLength: 1 }
         branchId: { type: integer, minimum: 1, description: Expected operating branch to prevent submitting a stale form after reassignment }
         plate: { type: string, minLength: 2 }
         customer: { type: string, minLength: 1 }

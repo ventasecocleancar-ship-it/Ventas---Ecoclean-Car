@@ -10,6 +10,11 @@ import type { VehicleSize } from './vehicleSize';
 
 export interface OrderInput {
   /**
+     * @minLength 1
+     * @nullable
+     */
+  assignedWorkerId?: string | null;
+  /**
      * Expected operating branch to prevent submitting a stale form after reassignment
      * @minimum 1
      */

@@ -5,6 +5,68 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface ShiftSummary {
+  completed: number;
+  pending: number;
+  active: number;
+  serviceMinutes: number;
+  orderNumbers: string[];
+  pendingOrderNumbers: string[];
+}
+
+export interface OperationalShift {
+  id: number;
+  branchId: number;
+  branchName: string;
+  workerName: string;
+  /** @nullable */
+  userId?: string | null;
+  openedAt: string;
+  /** @nullable */
+  closedAt: string | null;
+  notes: string;
+  summary: ShiftSummary;
+}
+
+export interface WorkforceOverview {
+  branchId: number;
+  branchName: string;
+  branchShift: OperationalShift | null;
+  branchHistory: OperationalShift[];
+  workerShifts: OperationalShift[];
+  openWorkerCount: number;
+}
+
+export interface WorkerShiftOverview {
+  currentShift: OperationalShift | null;
+  history: OperationalShift[];
+  branchOpen: boolean;
+}
+
+export interface BranchShiftInput {
+  /** @minimum 1 */
+  branchId: number;
+  /** @minimum 1 */
+  expectedShiftId?: number;
+  /** @maxLength 2000 */
+  notes?: string;
+}
+
+export interface ShiftNotesInput {
+  /** @minimum 1 */
+  expectedShiftId: number;
+  /** @maxLength 2000 */
+  notes?: string;
+}
+
+export interface WorkerAssignmentInput {
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  workerId: string | null;
+}
+
 export interface BranchSettings {
   id?: number;
   /**
@@ -220,6 +282,12 @@ export const OrderPaymentMethod = {
 } as const;
 
 export interface Order {
+  /** @nullable */
+  assignedWorkerId?: string | null;
+  /** @nullable */
+  assignedWorkerName?: string | null;
+  /** @nullable */
+  workerUserId?: string | null;
   branchId?: number;
   branchName?: string;
   id: number;
@@ -298,6 +366,12 @@ export const WorkerOrderWorkerCount = {
 } as const;
 
 export interface WorkerOrder {
+  /** @nullable */
+  assignedWorkerId?: string | null;
+  /** @nullable */
+  assignedWorkerName?: string | null;
+  /** @nullable */
+  workerUserId?: string | null;
   id: number;
   number: string;
   plate: string;
@@ -365,6 +439,7 @@ export const WorkerTeamMemberStatus = {
 } as const;
 
 export interface WorkerTeamMember {
+  branchId?: number;
   id: string;
   email: string;
   displayName: string;
@@ -476,6 +551,11 @@ export const OrderInputDiscountType = {
 } as const;
 
 export interface OrderInput {
+  /**
+     * @minLength 1
+     * @nullable
+     */
+  assignedWorkerId?: string | null;
   /**
      * Expected operating branch to prevent submitting a stale form after reassignment
      * @minimum 1
@@ -735,5 +815,12 @@ export type ImportManagementWorkbook200 = {
 export type GetOrdersParams = {
 status?: OrderStatus;
 search?: string;
+};
+
+export type GetWorkforceParams = {
+/**
+ * @minimum 1
+ */
+branchId?: number;
 };
 

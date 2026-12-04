@@ -8,6 +8,7 @@
 import type { WorkerTeamMemberStatus } from './workerTeamMemberStatus';
 
 export interface WorkerTeamMember {
+  branchId?: number;
   id: string;
   email: string;
   displayName: string;

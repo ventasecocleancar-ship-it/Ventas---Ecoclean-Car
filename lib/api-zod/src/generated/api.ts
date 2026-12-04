@@ -48,6 +48,9 @@ export const GetDashboardResponse = zod.object({
 }),
   "statusCounts": zod.record(zod.string(), zod.number().int()),
   "recentOrders": zod.array(zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "branchId": zod.number().int().optional(),
   "branchName": zod.string().optional(),
   "id": zod.number().int(),
@@ -215,6 +218,9 @@ export const getWorkerOrdersResponseActualDurationMinutesMin = 0;
 
 
 export const GetWorkerOrdersResponseItem = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -266,6 +272,9 @@ export const startWorkerServiceResponseActualDurationMinutesMin = 0;
 
 
 export const StartWorkerServiceResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -307,6 +316,9 @@ export const finishWorkerServiceResponseActualDurationMinutesMin = 0;
 
 
 export const FinishWorkerServiceResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -356,6 +368,9 @@ export const addWorkerPartnerResponseActualDurationMinutesMin = 0;
 
 
 export const AddWorkerPartnerResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -379,6 +394,7 @@ export const AddWorkerPartnerResponse = zod.object({
  * @summary List workers and tablet binding status for supervisors
  */
 export const GetWorkerTeamResponseItem = zod.object({
+  "branchId": zod.number().int().optional(),
   "id": zod.string(),
   "email": zod.string().email(),
   "displayName": zod.string(),
@@ -438,6 +454,7 @@ export const RevokeWorkerDeviceParams = zod.object({
 })
 
 export const RevokeWorkerDeviceResponse = zod.object({
+  "branchId": zod.number().int().optional(),
   "id": zod.string(),
   "email": zod.string().email(),
   "displayName": zod.string(),
@@ -692,6 +709,9 @@ export const getOrdersResponsePriceMin = 0;
 
 
 export const GetOrdersResponseItem = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "branchId": zod.number().int().optional(),
   "branchName": zod.string().optional(),
   "id": zod.number().int(),
@@ -736,6 +756,7 @@ export const GetOrdersResponse = zod.array(GetOrdersResponseItem)
  * @summary Create a new vehicle order
  */
 
+
 export const createOrderBodyPlateMin = 2;
 
 
@@ -748,6 +769,7 @@ export const createOrderBodyDiscountValueMin = 0;
 
 
 export const CreateOrderBody = zod.object({
+  "assignedWorkerId": zod.string().min(1).nullish(),
   "branchId": zod.number().int().min(1).optional().describe('Expected operating branch to prevent submitting a stale form after reassignment'),
   "plate": zod.string().min(createOrderBodyPlateMin),
   "customer": zod.string().min(1),
@@ -775,6 +797,9 @@ export const createOrderResponsePriceMin = 0;
 
 
 export const CreateOrderResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "branchId": zod.number().int().optional(),
   "branchName": zod.string().optional(),
   "id": zod.number().int(),
@@ -836,6 +861,9 @@ export const getOrderByBarcodeResponsePriceMin = 0;
 
 
 export const GetOrderByBarcodeResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "branchId": zod.number().int().optional(),
   "branchName": zod.string().optional(),
   "id": zod.number().int(),
@@ -897,6 +925,9 @@ export const getOrderResponsePriceMin = 0;
 
 
 export const GetOrderResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "branchId": zod.number().int().optional(),
   "branchName": zod.string().optional(),
   "id": zod.number().int(),
@@ -970,6 +1001,9 @@ export const updateOrderResponsePriceMin = 0;
 
 
 export const UpdateOrderResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "branchId": zod.number().int().optional(),
   "branchName": zod.string().optional(),
   "id": zod.number().int(),
@@ -1041,6 +1075,9 @@ export const sendOrderReceiptResponsePriceMin = 0;
 
 
 export const SendOrderReceiptResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "branchId": zod.number().int().optional(),
   "branchName": zod.string().optional(),
   "id": zod.number().int(),
@@ -1114,6 +1151,9 @@ export const sendBackupNotificationResponsePriceMin = 0;
 
 
 export const SendBackupNotificationResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "branchId": zod.number().int().optional(),
   "branchName": zod.string().optional(),
   "id": zod.number().int(),
@@ -1180,6 +1220,9 @@ export const updateOrderStatusResponsePriceMin = 0;
 
 
 export const UpdateOrderStatusResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "branchId": zod.number().int().optional(),
   "branchName": zod.string().optional(),
   "id": zod.number().int(),
@@ -1389,6 +1432,9 @@ export const recordPaymentResponsePriceMin = 0;
 
 
 export const RecordPaymentResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
   "branchId": zod.number().int().optional(),
   "branchName": zod.string().optional(),
   "id": zod.number().int(),
@@ -1502,5 +1548,299 @@ export const DeleteUserParams = zod.object({
 })
 
 export const DeleteUserResponse = zod.void()
+
+
+
+
+
+export const GetWorkforceQueryParams = zod.object({
+  "branchId": zod.coerce.number().int().min(1).optional()
+})
+
+export const GetWorkforceResponse = zod.object({
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "branchShift": zod.union([zod.object({
+  "id": zod.number().int(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "workerName": zod.string(),
+  "userId": zod.string().nullish(),
+  "openedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "notes": zod.string(),
+  "summary": zod.object({
+  "completed": zod.number().int(),
+  "pending": zod.number().int(),
+  "active": zod.number().int(),
+  "serviceMinutes": zod.number().int(),
+  "orderNumbers": zod.array(zod.string()),
+  "pendingOrderNumbers": zod.array(zod.string())
+})
+}),zod.null()]),
+  "branchHistory": zod.array(zod.object({
+  "id": zod.number().int(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "workerName": zod.string(),
+  "userId": zod.string().nullish(),
+  "openedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "notes": zod.string(),
+  "summary": zod.object({
+  "completed": zod.number().int(),
+  "pending": zod.number().int(),
+  "active": zod.number().int(),
+  "serviceMinutes": zod.number().int(),
+  "orderNumbers": zod.array(zod.string()),
+  "pendingOrderNumbers": zod.array(zod.string())
+})
+})),
+  "workerShifts": zod.array(zod.object({
+  "id": zod.number().int(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "workerName": zod.string(),
+  "userId": zod.string().nullish(),
+  "openedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "notes": zod.string(),
+  "summary": zod.object({
+  "completed": zod.number().int(),
+  "pending": zod.number().int(),
+  "active": zod.number().int(),
+  "serviceMinutes": zod.number().int(),
+  "orderNumbers": zod.array(zod.string()),
+  "pendingOrderNumbers": zod.array(zod.string())
+})
+})),
+  "openWorkerCount": zod.number().int()
+})
+
+
+
+
+export const openBranchShiftBodyNotesMax = 2000;
+
+
+
+export const OpenBranchShiftBody = zod.object({
+  "branchId": zod.number().int().min(1),
+  "expectedShiftId": zod.number().int().min(1).optional(),
+  "notes": zod.string().max(openBranchShiftBodyNotesMax).optional()
+})
+
+export const OpenBranchShiftResponse = zod.object({
+  "id": zod.number().int(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "workerName": zod.string(),
+  "userId": zod.string().nullish(),
+  "openedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "notes": zod.string(),
+  "summary": zod.object({
+  "completed": zod.number().int(),
+  "pending": zod.number().int(),
+  "active": zod.number().int(),
+  "serviceMinutes": zod.number().int(),
+  "orderNumbers": zod.array(zod.string()),
+  "pendingOrderNumbers": zod.array(zod.string())
+})
+})
+
+
+
+
+export const closeBranchShiftBodyNotesMax = 2000;
+
+
+
+export const CloseBranchShiftBody = zod.object({
+  "branchId": zod.number().int().min(1),
+  "expectedShiftId": zod.number().int().min(1).optional(),
+  "notes": zod.string().max(closeBranchShiftBodyNotesMax).optional()
+})
+
+export const CloseBranchShiftResponse = zod.object({
+  "id": zod.number().int(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "workerName": zod.string(),
+  "userId": zod.string().nullish(),
+  "openedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "notes": zod.string(),
+  "summary": zod.object({
+  "completed": zod.number().int(),
+  "pending": zod.number().int(),
+  "active": zod.number().int(),
+  "serviceMinutes": zod.number().int(),
+  "orderNumbers": zod.array(zod.string()),
+  "pendingOrderNumbers": zod.array(zod.string())
+})
+})
+
+
+export const GetWorkerShiftResponse = zod.object({
+  "currentShift": zod.union([zod.object({
+  "id": zod.number().int(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "workerName": zod.string(),
+  "userId": zod.string().nullish(),
+  "openedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "notes": zod.string(),
+  "summary": zod.object({
+  "completed": zod.number().int(),
+  "pending": zod.number().int(),
+  "active": zod.number().int(),
+  "serviceMinutes": zod.number().int(),
+  "orderNumbers": zod.array(zod.string()),
+  "pendingOrderNumbers": zod.array(zod.string())
+})
+}),zod.null()]),
+  "history": zod.array(zod.object({
+  "id": zod.number().int(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "workerName": zod.string(),
+  "userId": zod.string().nullish(),
+  "openedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "notes": zod.string(),
+  "summary": zod.object({
+  "completed": zod.number().int(),
+  "pending": zod.number().int(),
+  "active": zod.number().int(),
+  "serviceMinutes": zod.number().int(),
+  "orderNumbers": zod.array(zod.string()),
+  "pendingOrderNumbers": zod.array(zod.string())
+})
+})),
+  "branchOpen": zod.boolean()
+})
+
+
+export const OpenWorkerShiftResponse = zod.object({
+  "id": zod.number().int(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "workerName": zod.string(),
+  "userId": zod.string().nullish(),
+  "openedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "notes": zod.string(),
+  "summary": zod.object({
+  "completed": zod.number().int(),
+  "pending": zod.number().int(),
+  "active": zod.number().int(),
+  "serviceMinutes": zod.number().int(),
+  "orderNumbers": zod.array(zod.string()),
+  "pendingOrderNumbers": zod.array(zod.string())
+})
+})
+
+
+
+export const closeWorkerShiftBodyNotesMax = 2000;
+
+
+
+export const CloseWorkerShiftBody = zod.object({
+  "expectedShiftId": zod.number().int().min(1),
+  "notes": zod.string().max(closeWorkerShiftBodyNotesMax).optional()
+})
+
+export const CloseWorkerShiftResponse = zod.object({
+  "id": zod.number().int(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "workerName": zod.string(),
+  "userId": zod.string().nullish(),
+  "openedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "notes": zod.string(),
+  "summary": zod.object({
+  "completed": zod.number().int(),
+  "pending": zod.number().int(),
+  "active": zod.number().int(),
+  "serviceMinutes": zod.number().int(),
+  "orderNumbers": zod.array(zod.string()),
+  "pendingOrderNumbers": zod.array(zod.string())
+})
+})
+
+
+
+
+
+export const AssignOrderWorkerParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+
+
+
+export const AssignOrderWorkerBody = zod.object({
+  "workerId": zod.string().min(1).nullable()
+})
+
+export const assignOrderWorkerResponseEstimatedMinutesMax = 1440;
+
+export const assignOrderWorkerResponseActualDurationMinutesMin = 0;
+
+export const assignOrderWorkerResponseSubtotalMin = 0;
+
+export const assignOrderWorkerResponseDiscountValueMin = 0;
+
+export const assignOrderWorkerResponseDiscountAmountMin = 0;
+
+export const assignOrderWorkerResponsePriceMin = 0;
+
+
+
+export const AssignOrderWorkerResponse = zod.object({
+  "assignedWorkerId": zod.string().nullish(),
+  "assignedWorkerName": zod.string().nullish(),
+  "workerUserId": zod.string().nullish(),
+  "branchId": zod.number().int().optional(),
+  "branchName": zod.string().optional(),
+  "id": zod.number().int(),
+  "number": zod.string(),
+  "plate": zod.string(),
+  "customer": zod.string(),
+  "phone": zod.string(),
+  "customerEmail": zod.string().email().nullable(),
+  "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
+  "receiptSentAt": zod.coerce.date().nullable(),
+  "serviceId": zod.number().int(),
+  "serviceName": zod.string(),
+  "estimatedMinutes": zod.number().int().min(1).max(assignOrderWorkerResponseEstimatedMinutesMax).nullable(),
+  "serviceStartedAt": zod.coerce.date().nullable(),
+  "estimatedFinishAt": zod.coerce.date().nullable(),
+  "serviceFinishedAt": zod.coerce.date().nullable(),
+  "actualDurationMinutes": zod.number().int().min(assignOrderWorkerResponseActualDurationMinutesMin).nullable(),
+  "workerCount": zod.union([zod.literal(1),zod.literal(2),zod.literal(null)]).nullable(),
+  "workerName": zod.string().nullable(),
+  "workerPartnerName": zod.string().nullable(),
+  "vehicleSize": zod.enum(['PEQUENO', 'MEDIANO', 'GRANDE']),
+  "subtotal": zod.number().int().min(assignOrderWorkerResponseSubtotalMin),
+  "discountType": zod.union([zod.literal('PORCENTAJE'),zod.literal('MONTO'),zod.literal(null)]).nullable(),
+  "discountValue": zod.number().int().min(assignOrderWorkerResponseDiscountValueMin).nullable(),
+  "discountAmount": zod.number().int().min(assignOrderWorkerResponseDiscountAmountMin),
+  "price": zod.number().int().min(assignOrderWorkerResponsePriceMin),
+  "backupNotificationStatus": zod.enum(['NO_CONFIGURADO', 'NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
+  "backupNotificationEmail": zod.string().email().nullable(),
+  "backupNotifiedAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['INGRESADO', 'EN_SERVICIO', 'LISTO', 'PENDIENTE_DE_PAGO', 'PAGADO', 'ENTREGADO', 'ANULADO']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "enteredBy": zod.string(),
+  "lastActionBy": zod.string(),
+  "paymentMethod": zod.union([zod.literal('EFECTIVO'),zod.literal('DEBITO'),zod.literal('CREDITO'),zod.literal(null)]).nullable(),
+  "barcode": zod.string()
+})
 
 

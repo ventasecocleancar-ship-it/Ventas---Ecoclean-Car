@@ -79,7 +79,7 @@ export function branchRoutes(authorize: Authorize, audit: Audit) {
     const previous = await staffBranchId(email);
     if (user?.publicMetadata.role === "OPERADOR" && previous !== branchId &&
       await workerHasLiveService(user.id, [user.firstName, user.lastName].filter(Boolean).join(" "), previous)) {
-      res.status(409).json({ error: "Este trabajador tiene un servicio en curso. Finalízalo antes de trasladarlo de sucursal." }); return;
+      res.status(409).json({ error: "Este trabajador tiene un servicio o turno abierto. Debe cerrarlo antes de trasladarse de sucursal." }); return;
     }
     await setStaffBranch(email, branchId);
     await audit(actor.userId, "SUCURSAL_ASIGNADA", `Cuenta ${email}: sucursal ${previous} → ${branchId} (${branch.name})`);

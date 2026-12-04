@@ -14,6 +14,12 @@ import type { ReceiptEmailStatus } from './receiptEmailStatus';
 import type { VehicleSize } from './vehicleSize';
 
 export interface Order {
+  /** @nullable */
+  assignedWorkerId?: string | null;
+  /** @nullable */
+  assignedWorkerName?: string | null;
+  /** @nullable */
+  workerUserId?: string | null;
   branchId?: number;
   branchName?: string;
   id: number;

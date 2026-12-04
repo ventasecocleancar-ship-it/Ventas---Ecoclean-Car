@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, or } from "drizzle-orm";
-import { Router, type IRouter, type Request } from "express";
+import { Router, type IRouter, type Request, type ErrorRequestHandler } from "express";
 import { clerkClient, getAuth } from "@clerk/express";
 import {
   CreateOrderBody,
@@ -35,6 +35,8 @@ import { acceptedInvitationRole } from "../lib/invitation-role";
 import { ensureBranches, staffBranchId, setStaffBranch, currentBranch, requestBranchIds } from "../lib/branch-access";
 import { branchRoutes } from "./branches";
 import { branchResource } from "../lib/branch-policy";
+import { workforceRoutes } from "./workforce";
+import { WorkforceError, lockBranch, requireOpenWorkerShift, resolveWorker, workforceAudit } from "../lib/workforce";
 import {
   auditEvents,
   customerStatusTokens,
@@ -210,6 +212,9 @@ function serializeOrder(order: Order) {
     : null;
   return {
     branchId: order.branchId,
+    assignedWorkerId: order.assignedWorkerId,
+    assignedWorkerName: order.assignedWorkerName,
+    workerUserId: order.workerUserId,
     branchName: order.branchName || "Sucursal original",
     id: order.id,
     number: orderNumber(order.id),
@@ -266,6 +271,9 @@ function serializeNotificationSettings(settings?: typeof notificationSettings.$i
 function serializeWorkerOrder(order: Order) {
   const serialized = serializeOrder(order);
   return {
+    assignedWorkerId: serialized.assignedWorkerId,
+    assignedWorkerName: serialized.assignedWorkerName,
+    workerUserId: serialized.workerUserId,
     id: serialized.id,
     number: serialized.number,
     plate: serialized.plate,
@@ -779,7 +787,7 @@ router.use(async (req, res, next): Promise<void> => {
     req.path.startsWith("/worker/team/") ||
     req.path === "/worker/invitations";
   const workerPairing = req.path === "/worker/device/pair";
-  const workerOperations = req.path === "/worker/orders" || req.path.startsWith("/worker/orders/");
+  const workerOperations = /^\/worker\/(?:orders|shift)(?:\/|$)/i.test(req.path);
   if (supervisorTools && !["ADMIN", "SUPERVISOR"].includes(actor.role)) {
     res.status(403).json({ error: "Solo ADMIN o SUPERVISOR puede gestionar trabajadores" });
     return;
@@ -818,6 +826,7 @@ router.use(async (req, res, next): Promise<void> => {
 });
 
 router.use(branchRoutes(requireAdmin, addAudit));
+router.use(workforceRoutes(req => requestActors.get(req), requireWorkerDevice, serializeOrder));
 
 router.get("/me", (req, res) => {
   const actor = requestActors.get(req);
@@ -1193,6 +1202,11 @@ router.post("/orders", async (req, res) => {
   const branch = await currentBranch(req);
   if (!branch?.active) { res.status(400).json({ error: "Selecciona una sucursal activa antes de crear una orden" }); return; }
   const input = CreateOrderBody.parse(req.body);
+  const assignedWorker = input.assignedWorkerId
+    ? await resolveWorker(input.assignedWorkerId, branch.id) : null;
+  if (assignedWorker && !["ADMIN", "SUPERVISOR"].includes(requestActors.get(req)?.role ?? "")) {
+    res.status(403).json({ error: "Solo ADMIN o SUPERVISOR puede asignar trabajadores" }); return;
+  }
   if (input.branchId !== undefined && input.branchId !== branch.id) {
     res.status(409).json({ error: "Tu sucursal cambió mientras completabas la orden. Revisa y confirma la nueva ubicación antes de guardar." });
     return;
@@ -1244,6 +1258,8 @@ router.post("/orders", async (req, res) => {
     .values({
       branchId: branch.id,
       branchName: branch.name,
+      assignedWorkerId: assignedWorker?.id ?? null,
+      assignedWorkerName: assignedWorker?.name ?? null,
       plate: input.plate.trim().toUpperCase(),
       customer: input.customer.trim(),
       phone: input.phone.trim(),
@@ -1330,6 +1346,7 @@ router.get("/worker/team", async (req, res): Promise<void> => {
         const device = devicesByUser.get(user.id);
         return {
           id: user.id,
+          branchId: branchByEmail.get(email) ?? 1,
           email,
           displayName: [user.firstName, user.lastName].filter(Boolean).join(" ") || email,
           status: "ACTIVO" as const,
@@ -1346,6 +1363,7 @@ router.get("/worker/team", async (req, res): Promise<void> => {
         const pairing = pairingByEmail.get(email);
         return {
           id: invitation.id,
+          branchId: branchByEmail.get(email) ?? 1,
           email,
           displayName: [invitation.publicMetadata?.firstName, invitation.publicMetadata?.lastName]
             .filter((part): part is string => typeof part === "string" && part.length > 0).join(" ") || email,
@@ -1535,7 +1553,12 @@ router.get("/worker/orders", async (req, res): Promise<void> => {
   const rows = await db
     .select()
     .from(orders)
-    .where(and(eq(orders.branchId, requestBranchIds.get(req) ?? 1), or(
+    .where(and(eq(orders.branchId, requestBranchIds.get(req) ?? 1),
+      or(
+        and(eq(orders.status, "INGRESADO"), or(isNull(orders.assignedWorkerId), eq(orders.assignedWorkerId, actor.userId))),
+        and(eq(orders.status, "EN_SERVICIO"), or(isNull(orders.workerUserId), eq(orders.workerUserId, actor.userId))),
+        and(eq(orders.status, "LISTO"), or(isNull(orders.workerUserId), eq(orders.workerUserId, actor.userId))),
+      ), or(
       inArray(orders.status, ["INGRESADO", "EN_SERVICIO"]),
       and(eq(orders.status, "LISTO"), gt(orders.serviceFinishedAt, recentFinishCutoff)),
     )))
@@ -1557,13 +1580,21 @@ router.post("/worker/orders/:id/start", async (req, res) => {
     return;
   }
   const startedAt = new Date();
-  const [started] = await db
+  const started = await db.transaction(async tx => {
+    const branchId = requestBranchIds.get(req) ?? 1;
+    await lockBranch(tx, branchId);
+    const shift = await requireOpenWorkerShift(tx, branchId, actor.userId);
+    const [started] = await tx
     .update(orders)
     .set({
       status: "EN_SERVICIO",
       serviceStartedAt: startedAt,
       workerCount: input.workerCount,
       workerName: actor.displayName,
+      workerUserId: actor.userId,
+      workerShiftId: shift.id,
+      assignedWorkerId: actor.userId,
+      assignedWorkerName: actor.displayName,
       workerPartnerName: input.workerCount === 2 ? input.partnerName?.trim() ?? null : null,
       workerPartnerJoinedAt: input.workerCount === 2 ? startedAt : null,
       lastActionBy: actor.userId,
@@ -1571,10 +1602,16 @@ router.post("/worker/orders/:id/start", async (req, res) => {
     })
     .where(and(
       eq(orders.id, id),
+      eq(orders.branchId, branchId),
+      or(isNull(orders.assignedWorkerId), eq(orders.assignedWorkerId, actor.userId)),
       eq(orders.status, "INGRESADO"),
       isNull(orders.serviceStartedAt),
     ))
     .returning();
+    if (started) await workforceAudit(tx, actor.userId, "SERVICIO_INICIADO",
+      `Orden ${orderNumber(id)} iniciada por ${input.workerCount} colaborador${input.workerCount === 1 ? "" : "es"}; turno ${shift.id}`, id);
+    return started;
+  });
   if (!started) {
     const [existing] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
     res.status(existing ? 409 : 404).json({
@@ -1582,12 +1619,6 @@ router.post("/worker/orders/:id/start", async (req, res) => {
     });
     return;
   }
-  await addAudit(
-    actor.userId,
-    "SERVICIO_INICIADO",
-    `Orden ${orderNumber(id)} iniciada por ${input.workerCount} colaborador${input.workerCount === 1 ? "" : "es"}`,
-    id,
-  );
   await notifyCustomerOfWorkerStage(started, "TRABAJANDO", actor.userId, req);
   res.json(serializeWorkerOrder(started));
 });
@@ -1619,6 +1650,7 @@ router.post("/worker/orders/:id/partner", async (req, res): Promise<void> => {
     .where(and(
       eq(orders.id, id),
       eq(orders.status, "EN_SERVICIO"),
+      or(isNull(orders.workerUserId), eq(orders.workerUserId, actor.userId)),
       eq(orders.workerCount, 1),
       isNull(orders.workerPartnerName),
     ))
@@ -1661,6 +1693,7 @@ router.post("/worker/orders/:id/finish", async (req, res) => {
     .where(and(
       eq(orders.id, id),
       eq(orders.status, "EN_SERVICIO"),
+      or(isNull(orders.workerUserId), eq(orders.workerUserId, actor.userId)),
       isNotNull(orders.serviceStartedAt),
       isNull(orders.serviceFinishedAt),
     ))
@@ -2195,4 +2228,12 @@ router.delete("/users/:id", async (req, res) => {
   }
 });
 
+const workforceErrors: ErrorRequestHandler = (error, _req, res, next) => {
+  if (error instanceof WorkforceError) {
+    res.status(error.status).json({ error: error.message });
+    return;
+  }
+  next(error);
+};
+router.use(workforceErrors);
 export default router;

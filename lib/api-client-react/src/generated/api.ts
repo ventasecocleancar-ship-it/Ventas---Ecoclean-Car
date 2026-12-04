@@ -26,17 +26,20 @@ import type {
   BranchAssignment,
   BranchInput,
   BranchSettings,
+  BranchShiftInput,
   BranchUpdate,
   CurrentUser,
   CustomerOrderStatus,
   Dashboard,
   GetOrdersParams,
+  GetWorkforceParams,
   HealthStatus,
   ImportManagementWorkbook200,
   ManagementReport,
   ManagementWorkbookImport,
   NotificationSettings,
   NotificationSettingsInput,
+  OperationalShift,
   Order,
   OrderInput,
   OrderStatusInput,
@@ -45,9 +48,11 @@ import type {
   Service,
   ServiceInput,
   ServiceUpdate,
+  ShiftNotesInput,
   TrackingLink,
   UserAccount,
   UserInput,
+  WorkerAssignmentInput,
   WorkerDevicePair,
   WorkerDevicePairInput,
   WorkerInvitation,
@@ -55,8 +60,10 @@ import type {
   WorkerOrder,
   WorkerPairingLink,
   WorkerPartnerInput,
+  WorkerShiftOverview,
   WorkerStartInput,
-  WorkerTeamMember
+  WorkerTeamMember,
+  WorkforceOverview
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -3549,5 +3556,551 @@ export const useDeleteUser = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDeleteUserMutationOptions(options));
+    }
+
+export const getGetWorkforceUrl = (params?: GetWorkforceParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/workforce?${stringifiedParams}` : `/api/workforce`
+}
+
+export const getWorkforce = async (params?: GetWorkforceParams, options?: Parameters<typeof customFetch>[1]): Promise<WorkforceOverview> => {
+
+  return customFetch<WorkforceOverview>(getGetWorkforceUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkforceQueryKey = (params?: GetWorkforceParams,) => {
+    return [
+    `/api/workforce`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetWorkforceQueryOptions = <TData = Awaited<ReturnType<typeof getWorkforce>>, TError = ErrorType<unknown>>(params?: GetWorkforceParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkforce>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkforceQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkforce>>> = ({ signal }) => getWorkforce(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkforce>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWorkforceQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkforce>>>
+export type GetWorkforceQueryError = ErrorType<unknown>
+
+
+
+export function useGetWorkforce<TData = Awaited<ReturnType<typeof getWorkforce>>, TError = ErrorType<unknown>>(
+ params?: GetWorkforceParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkforce>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWorkforceQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getOpenBranchShiftUrl = () => {
+
+
+
+
+  return `/api/workforce/branch/open`
+}
+
+export const openBranchShift = async (branchShiftInput: BranchShiftInput, options?: Parameters<typeof customFetch>[1]): Promise<OperationalShift> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OperationalShift>(getOpenBranchShiftUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(branchShiftInput)
+  }
+);}
+
+
+
+
+
+export const getOpenBranchShiftMutationKey = () => ['openBranchShift'] as const;
+
+export const getOpenBranchShiftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openBranchShift>>, TError,OpenBranchShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof openBranchShift>>, TError,OpenBranchShiftMutationVariables, TContext> => {
+
+const mutationKey = getOpenBranchShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openBranchShift>>, OpenBranchShiftMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  openBranchShift(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OpenBranchShiftMutationResult = NonNullable<Awaited<ReturnType<typeof openBranchShift>>>
+    export type OpenBranchShiftMutationBody = BodyType<BranchShiftInput>
+    export type OpenBranchShiftMutationError = ErrorType<unknown>
+    export type OpenBranchShiftMutationVariables = {data: BodyType<BranchShiftInput>}
+
+    export const useOpenBranchShift = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openBranchShift>>, TError,OpenBranchShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof openBranchShift>>,
+        TError,
+        OpenBranchShiftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getOpenBranchShiftMutationOptions(options));
+    }
+
+export const getCloseBranchShiftUrl = () => {
+
+
+
+
+  return `/api/workforce/branch/close`
+}
+
+export const closeBranchShift = async (branchShiftInput: BranchShiftInput, options?: Parameters<typeof customFetch>[1]): Promise<OperationalShift> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OperationalShift>(getCloseBranchShiftUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(branchShiftInput)
+  }
+);}
+
+
+
+
+
+export const getCloseBranchShiftMutationKey = () => ['closeBranchShift'] as const;
+
+export const getCloseBranchShiftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeBranchShift>>, TError,CloseBranchShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof closeBranchShift>>, TError,CloseBranchShiftMutationVariables, TContext> => {
+
+const mutationKey = getCloseBranchShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof closeBranchShift>>, CloseBranchShiftMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  closeBranchShift(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloseBranchShiftMutationResult = NonNullable<Awaited<ReturnType<typeof closeBranchShift>>>
+    export type CloseBranchShiftMutationBody = BodyType<BranchShiftInput>
+    export type CloseBranchShiftMutationError = ErrorType<unknown>
+    export type CloseBranchShiftMutationVariables = {data: BodyType<BranchShiftInput>}
+
+    export const useCloseBranchShift = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeBranchShift>>, TError,CloseBranchShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof closeBranchShift>>,
+        TError,
+        CloseBranchShiftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCloseBranchShiftMutationOptions(options));
+    }
+
+export const getGetWorkerShiftUrl = () => {
+
+
+
+
+  return `/api/worker/shift`
+}
+
+export const getWorkerShift = async ( options?: Parameters<typeof customFetch>[1]): Promise<WorkerShiftOverview> => {
+
+  return customFetch<WorkerShiftOverview>(getGetWorkerShiftUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkerShiftQueryKey = () => {
+    return [
+    `/api/worker/shift`
+    ] as const;
+    }
+
+
+export const getGetWorkerShiftQueryOptions = <TData = Awaited<ReturnType<typeof getWorkerShift>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkerShift>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkerShiftQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkerShift>>> = ({ signal }) => getWorkerShift({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkerShift>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWorkerShiftQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkerShift>>>
+export type GetWorkerShiftQueryError = ErrorType<unknown>
+
+
+
+export function useGetWorkerShift<TData = Awaited<ReturnType<typeof getWorkerShift>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkerShift>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWorkerShiftQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getOpenWorkerShiftUrl = () => {
+
+
+
+
+  return `/api/worker/shift/open`
+}
+
+export const openWorkerShift = async ( options?: Parameters<typeof customFetch>[1]): Promise<OperationalShift> => {
+
+  return customFetch<OperationalShift>(getOpenWorkerShiftUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getOpenWorkerShiftMutationKey = () => ['openWorkerShift'] as const;
+
+export const getOpenWorkerShiftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openWorkerShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof openWorkerShift>>, TError,void, TContext> => {
+
+const mutationKey = getOpenWorkerShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openWorkerShift>>, void> = () => {
+
+
+          return  openWorkerShift(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OpenWorkerShiftMutationResult = NonNullable<Awaited<ReturnType<typeof openWorkerShift>>>
+
+    export type OpenWorkerShiftMutationError = ErrorType<unknown>
+
+
+    export const useOpenWorkerShift = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openWorkerShift>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof openWorkerShift>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getOpenWorkerShiftMutationOptions(options));
+    }
+
+export const getCloseWorkerShiftUrl = () => {
+
+
+
+
+  return `/api/worker/shift/close`
+}
+
+export const closeWorkerShift = async (shiftNotesInput: ShiftNotesInput, options?: Parameters<typeof customFetch>[1]): Promise<OperationalShift> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OperationalShift>(getCloseWorkerShiftUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shiftNotesInput)
+  }
+);}
+
+
+
+
+
+export const getCloseWorkerShiftMutationKey = () => ['closeWorkerShift'] as const;
+
+export const getCloseWorkerShiftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeWorkerShift>>, TError,CloseWorkerShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof closeWorkerShift>>, TError,CloseWorkerShiftMutationVariables, TContext> => {
+
+const mutationKey = getCloseWorkerShiftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof closeWorkerShift>>, CloseWorkerShiftMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  closeWorkerShift(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloseWorkerShiftMutationResult = NonNullable<Awaited<ReturnType<typeof closeWorkerShift>>>
+    export type CloseWorkerShiftMutationBody = BodyType<ShiftNotesInput>
+    export type CloseWorkerShiftMutationError = ErrorType<unknown>
+    export type CloseWorkerShiftMutationVariables = {data: BodyType<ShiftNotesInput>}
+
+    export const useCloseWorkerShift = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeWorkerShift>>, TError,CloseWorkerShiftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof closeWorkerShift>>,
+        TError,
+        CloseWorkerShiftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCloseWorkerShiftMutationOptions(options));
+    }
+
+export const getAssignOrderWorkerUrl = (id: number,) => {
+
+
+
+
+  return `/api/orders/${id}/assignment`
+}
+
+export const assignOrderWorker = async (id: number,
+    workerAssignmentInput: WorkerAssignmentInput, options?: Parameters<typeof customFetch>[1]): Promise<Order> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Order>(getAssignOrderWorkerUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(workerAssignmentInput)
+  }
+);}
+
+
+
+
+
+export const getAssignOrderWorkerMutationKey = () => ['assignOrderWorker'] as const;
+
+export const getAssignOrderWorkerMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignOrderWorker>>, TError,AssignOrderWorkerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof assignOrderWorker>>, TError,AssignOrderWorkerMutationVariables, TContext> => {
+
+const mutationKey = getAssignOrderWorkerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignOrderWorker>>, AssignOrderWorkerMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  assignOrderWorker(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AssignOrderWorkerMutationResult = NonNullable<Awaited<ReturnType<typeof assignOrderWorker>>>
+    export type AssignOrderWorkerMutationBody = BodyType<WorkerAssignmentInput>
+    export type AssignOrderWorkerMutationError = ErrorType<unknown>
+    export type AssignOrderWorkerMutationVariables = {id: number;data: BodyType<WorkerAssignmentInput>}
+
+    export const useAssignOrderWorker = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof assignOrderWorker>>, TError,AssignOrderWorkerMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof assignOrderWorker>>,
+        TError,
+        AssignOrderWorkerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAssignOrderWorkerMutationOptions(options));
     }
 
