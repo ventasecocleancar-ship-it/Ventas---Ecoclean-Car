@@ -22,7 +22,6 @@ import {
   ChevronRight,
   CircleAlert,
   Clock3,
-  Droplets,
   KeyRound,
   LoaderCircle,
   LogOut,
@@ -61,7 +60,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: 'inside' as const,
     logoLinkUrl: basePath || '/',
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+    logoImageUrl: `${window.location.origin}${basePath}/ecoclean-logo.jpg`,
   },
   variables: {
     colorPrimary: '#315e50',
@@ -90,8 +89,8 @@ const clerkAppearance = {
     identityPreviewEditButton: 'text-[#315e50]',
     formFieldSuccessText: 'text-[#315e50]',
     alertText: 'text-[#8e3931]',
-    logoBox: 'h-10',
-    logoImage: 'max-h-10',
+    logoBox: 'h-16',
+    logoImage: 'h-16 w-44 rounded-lg bg-white object-cover',
     socialButtonsBlockButton: 'border-[#cfdbd3] bg-[#fffdf7] rounded-xl',
     formButtonPrimary: 'bg-[#315e50] hover:bg-[#24483d] rounded-xl',
     formFieldInput: 'border-[#cfdbd3] bg-[#fffdf7] rounded-xl',
@@ -132,15 +131,8 @@ function AuthCacheBoundary({ children }: { children: ReactNode }) {
 
 function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-3" aria-label="EcoClean Car">
-      <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#d7eb9c] text-[#22463b] shadow-[inset_0_-3px_0_rgba(34,70,59,.12)]">
-        <Droplets size={23} strokeWidth={2.7} aria-hidden="true" />
-      </div>
-      {!compact && (
-        <span className="text-[17px] font-bold leading-tight tracking-[-.04em] text-current">
-          ECOCLEAN <span className="text-[#a2c766]">CAR</span>
-        </span>
-      )}
+    <div className="inline-flex shrink-0 items-center" aria-label="EcoClean Car">
+      <img src={`${basePath}/ecoclean-logo.jpg`} alt="EcoClean Car" width={817} height={396} className={`rounded-lg bg-white object-cover ${compact ? 'h-12 w-32' : 'h-14 w-40'}`} />
     </div>
   );
 }
