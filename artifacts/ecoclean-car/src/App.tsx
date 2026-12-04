@@ -24,7 +24,7 @@ import { CustomerStatusPage } from '@/pages/CustomerStatusPage';
 import { AdminReportsPage } from '@/pages/AdminReportsPage';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { AccountNameProvider, EditProfileButton, useAccountName } from '@/components/account-profile';
-import { BranchName, BranchSettingsCard, ServiceTimesCard } from '@/components/operations-settings';
+import { BranchName, BranchSettingsCard, ServiceTimesCard, ServiceTimeRow, EditServiceTimesButton } from '@/components/operations-settings';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -975,6 +975,7 @@ function ServicesPage() {
               <h3 data-testid={`text-service-name-${service.id}`} className="display-font mt-5 text-lg font-bold text-[#173a32]">{service.name}</h3>
               <p className="mt-2 min-h-10 text-xs leading-5 text-[#789087]">{service.description || 'Sin descripción.'}</p>
               <div data-testid={`text-service-estimate-${service.id}`} className={`mt-3 inline-flex rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${service.estimatedMinutes === null ? 'bg-[#fff0c9] text-[#906d19]' : 'bg-[#e4efe9] text-[#2d765e]'}`}>{service.estimatedMinutes === null ? 'Tiempo por configurar' : `${service.estimatedMinutes} min estimados`}</div>
+              {canEditEstimates && <div className="mt-3" data-testid={`editor-service-time-${service.id}`}><ServiceTimeRow service={service} compact /></div>}
               <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#e7e8df] pt-4">
                 {[['Pequeño', service.priceSmall], ['Mediano', service.priceMedium], ['Grande', service.priceLarge]].map(([label, price]) => <div key={label} className="rounded-lg bg-[#f1f2eb] p-2"><p className="text-[9px] uppercase tracking-wide text-[#8aa097]">{label}</p><strong className="mt-1 block text-xs text-[#285c4d]">{money(Number(price))}</strong></div>)}
               </div>
@@ -1107,7 +1108,7 @@ function Router() {
       <Route path="/track/:token" component={CustomerStatusPage} />
       <Route path="/worker"><PortalGuard><Redirect to="/workers" /></PortalGuard></Route>
       <Route path="/workers"><PortalGuard><AppShell><WorkerManagementPage /></AppShell></PortalGuard></Route>
-      <Route path="/dashboard"><PortalGuard><AppShell><DashboardPage /></AppShell></PortalGuard></Route>
+      <Route path="/dashboard"><PortalGuard><AppShell><EditServiceTimesButton /><DashboardPage /></AppShell></PortalGuard></Route>
       <Route path="/reports"><PortalGuard><AppShell><AdminReportsPage /></AppShell></PortalGuard></Route>
       <Route path="/orders/new"><PortalGuard><AppShell><NewOrderPage /></AppShell></PortalGuard></Route>
       <Route path="/orders/:id"><PortalGuard><AppShell><OrderDetailPage /></AppShell></PortalGuard></Route>

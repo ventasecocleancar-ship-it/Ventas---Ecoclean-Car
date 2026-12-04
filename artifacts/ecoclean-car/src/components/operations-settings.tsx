@@ -9,6 +9,28 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+
+export function EditServiceTimesButton() {
+  const account = useGetCurrentUser();
+  const [open, setOpen] = useState(false);
+  if (account.data?.role !== 'ADMIN') return null;
+  return <div className="mb-5">
+    <Button type="button" data-testid="button-dashboard-edit-times" onClick={() => setOpen(true)}
+      className="h-12 w-full rounded-xl bg-[#1e6b58] font-bold text-white hover:bg-[#285c4d] sm:w-auto">
+      Editar tiempos de servicio
+    </Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto bg-[#f3f1e8] text-[#173a32] sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Editar tiempos de servicio</DialogTitle>
+          <DialogDescription>Cambia los minutos de cada servicio y pulsa Guardar. Solo ADMIN puede editarlos.</DialogDescription>
+        </DialogHeader>
+        <ServiceTimesCard />
+      </DialogContent>
+    </Dialog>
+  </div>;
+}
 
 export function BranchName() {
   const query = useGetBranchSettings({ query: { queryKey: getGetBranchSettingsQueryKey(), refetchInterval: 15_000, retry: false } });
@@ -76,7 +98,7 @@ export function ServiceTimesCard() {
   </Card>;
 }
 
-function ServiceTimeRow({ service }: { service: Service }) {
+export function ServiceTimeRow({ service, compact = false }: { service: Service; compact?: boolean }) {
   const [minutes, setMinutes] = useState(service.estimatedMinutes?.toString() ?? '');
   const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState('');
@@ -94,7 +116,10 @@ function ServiceTimeRow({ service }: { service: Service }) {
     }
     setNotice('');
     save.mutate({ id: service.id, data: { estimatedMinutes: value } }, {
-      onSuccess: () => {
+      onSuccess: updated => {
+        client.setQueryData<Service[]>(getGetServicesQueryKey(), current =>
+          current?.map(item => item.id === updated.id ? updated : item));
+        setMinutes(updated.estimatedMinutes?.toString() ?? '');
         setDirty(false);
         client.invalidateQueries({ queryKey: getGetServicesQueryKey() });
         setNotice('Tiempo guardado para nuevas órdenes.');
@@ -104,11 +129,13 @@ function ServiceTimeRow({ service }: { service: Service }) {
   }
   return <form onSubmit={submit} className="rounded-xl border border-[#dfe2d8] p-3">
     <div className="flex flex-wrap items-end gap-3">
-      <div className="min-w-40 flex-1"><Label htmlFor={`service-time-${service.id}`}>{service.name}</Label>
+      {!compact && <div className="min-w-40 flex-1"><Label htmlFor={`service-time-${service.id}`}>{service.name}</Label>
         <p className="mt-1 text-xs text-[#71877e]">{service.estimatedMinutes == null ? 'Sin tiempo configurado' : `${service.estimatedMinutes} minutos · una persona`}</p></div>
-      <div><Label htmlFor={`service-time-${service.id}`}>Minutos</Label><Input id={`service-time-${service.id}`} data-testid={`input-service-time-${service.id}`} className="mt-1 w-24" type="number" min={1} max={1440} step={1} required value={minutes} disabled={save.isPending} onChange={e => { setDirty(true); setMinutes(e.target.value); setNotice(''); }} /></div>
-      <Button data-testid={`button-save-service-time-${service.id}`} disabled={!dirty || save.isPending} className="bg-[#1e6b58] text-white">{save.isPending ? 'Guardando…' : 'Guardar'}</Button>
+      }
+      <div className={compact ? 'flex-1' : ''}><Label htmlFor={`service-time-${service.id}`}>{compact ? 'Tiempo para una persona (minutos)' : 'Minutos'}</Label><Input id={`service-time-${service.id}`} data-testid={`input-service-time-${service.id}`} className="mt-1 w-full min-w-24 max-w-48" type="number" min={1} max={1440} step={1} required placeholder="Ej.: 60" value={minutes} disabled={save.isPending} onChange={e => { setDirty(true); setMinutes(e.target.value); setNotice(''); }} /></div>
+      <Button type="submit" data-testid={`button-save-service-time-${service.id}`} disabled={!dirty || save.isPending} className="bg-[#1e6b58] text-white">{save.isPending ? 'Guardando…' : compact ? 'Guardar tiempo' : 'Guardar'}</Button>
     </div>
     {notice && <p role="status" className="mt-2 text-xs text-[#285c4d]">{notice}</p>}
+    {compact && <p className="mt-2 text-[10px] text-[#71877e]">Solo ADMIN · Se aplica a nuevas órdenes y llega automáticamente a la tablet.</p>}
   </form>;
 }
