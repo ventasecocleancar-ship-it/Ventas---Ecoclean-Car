@@ -210,6 +210,13 @@ function HomeRoute() {
   return <><Show when="signed-in"><Redirect to="/dashboard" /></Show><Show when="signed-out"><PublicHome /></Show></>;
 }
 
+function WorkerPortalRedirect() {
+  useEffect(() => {
+    window.location.replace('/ecoclean-worker/worker');
+  }, []);
+  return <p className="p-8 text-center text-sm font-semibold text-[#315e50]">Abriendo tablet del trabajador…</p>;
+}
+
 function PortalGuard({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const currentUser = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
@@ -225,7 +232,7 @@ function PortalGuard({ children }: { children: ReactNode }) {
   return <><Show when="signed-in">
     {currentUser.isLoading ? <div className="app-grid flex min-h-[60vh] items-center justify-center"><p className="rounded-2xl bg-[#faf8f0] px-5 py-4 text-sm font-semibold text-[#668279]">Verificando permisos…</p></div>
       : currentUser.isError || !currentUser.data ? <div role="alert" className="m-6 rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">No pudimos validar tu acceso. Actualiza la página o vuelve a ingresar.</div>
-          : currentUser.data.role === UserRole.OPERADOR && location !== '/worker' ? <Redirect to="/ecoclean-worker/" />
+          : currentUser.data.role === UserRole.OPERADOR ? <WorkerPortalRedirect />
           : currentUser.data.role !== UserRole.ADMIN && (location === '/dashboard' || location === '/reports' || location === '/audit') ? <Redirect to="/orders" />
           : location === '/workers' && currentUser.data.role !== UserRole.ADMIN && currentUser.data.role !== UserRole.SUPERVISOR ? <Redirect to="/orders" />
           : currentUser.data.role === UserRole.CAJERO && location === '/worker' ? <div className="m-6 rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">Tu cuenta no tiene acceso a la tablet del trabajador. <Link href="/dashboard" className="ml-1 underline">Volver al portal</Link></div>

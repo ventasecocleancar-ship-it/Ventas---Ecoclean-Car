@@ -29,6 +29,7 @@ import {
   sendWorkerStageNotification,
 } from "../lib/order-receipt";
 import { calculateOrderDiscount, recalculateOrderDiscount } from "../lib/order-pricing";
+import { acceptedInvitationRole } from "../lib/invitation-role";
 import {
   auditEvents,
   customerStatusTokens,
@@ -714,7 +715,28 @@ router.use(async (req, res, next): Promise<void> => {
       actor = cached.actor;
     } else {
       try {
-        const user = await clerkClient.users.getUser(userId);
+        let user = await clerkClient.users.getUser(userId);
+        if (user.publicMetadata.role == null) {
+          const primary = user.emailAddresses.find((email) => email.id === user.primaryEmailAddressId);
+          if (primary?.verification?.status === "verified") {
+            for (let offset = 0; ; offset += 100) {
+              const invitations = await clerkClient.invitations.getInvitationList({
+                status: "accepted", limit: 100, offset, orderBy: "-created_at",
+              });
+              const invitedRole = acceptedInvitationRole(
+                user.publicMetadata.role, primary.emailAddress, true, invitations.data,
+              );
+              if (invitedRole) {
+                user = await clerkClient.users.updateUserMetadata(userId, {
+                  publicMetadata: { role: invitedRole },
+                });
+                await addAudit(userId, "ROL_INVITACION_APLICADO", `Rol ${invitedRole} recuperado de invitación aceptada`);
+                break;
+              }
+              if (offset + invitations.data.length >= invitations.totalCount || invitations.data.length === 0) break;
+            }
+          }
+        }
         actor = {
           userId,
           displayName: [user.firstName, user.lastName].filter(Boolean).join(" ") || primaryEmail(user) || "Colaborador",
@@ -1317,7 +1339,7 @@ router.post("/worker/invitations", async (req, res): Promise<void> => {
         firstName: input.firstName.trim(),
         lastName: input.lastName.trim(),
       },
-      redirectUrl: new URL("/ecoclean-worker/sign-in", workerPortalOrigin(req)).toString(),
+      redirectUrl: new URL("/ecoclean-worker/sign-up", workerPortalOrigin(req)).toString(),
     });
     const pairing = await createWorkerPairingLink(req, email, invitation.id, actor.userId);
     await addAudit(actor.userId, "TRABAJADOR_INVITADO", `Invitación OPERADOR creada para ${email}`);

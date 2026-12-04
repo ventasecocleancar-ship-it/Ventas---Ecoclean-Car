@@ -115,14 +115,18 @@ function stripBase(path: string) {
 function AuthCacheBoundary({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const client = useQueryClient();
-  const priorUser = useRef<string | null | undefined>(undefined);
+  const [cacheOwner, setCacheOwner] = useState<string | null | undefined>(undefined);
+  const userId = auth.userId ?? null;
   useEffect(() => {
     if (!auth.isLoaded) return;
-    if (priorUser.current !== auth.userId) {
+    if (cacheOwner !== userId) {
       client.clear();
-      priorUser.current = auth.userId ?? null;
+      setCacheOwner(userId);
     }
-  }, [auth.isLoaded, auth.userId, client]);
+  }, [auth.isLoaded, userId, cacheOwner, client]);
+  // Do not mount queries until the previous account's cache has been cleared.
+  // Clearing after children mount aborts their first /me request mid-flight.
+  if (!auth.isLoaded || cacheOwner !== userId) return <LoadingScreen label="Preparando acceso" />;
   return <>{children}</>;
 }
 
@@ -297,6 +301,15 @@ function HomePage() {
   );
 }
 
+function WorkerHomeRoute() {
+  const auth = useAuth();
+  if (new URLSearchParams(window.location.search).has('__clerk_ticket')) {
+    return <Redirect to={`/sign-up${window.location.search}`} />;
+  }
+  if (!auth.isLoaded) return <LoadingScreen label="Verificando sesión" />;
+  return auth.isSignedIn ? <Redirect to="/worker" /> : <HomePage />;
+}
+
 function AccessGate({ children, requireDevice = false }: { children: ReactNode; requireDevice?: boolean }) {
   const auth = useAuth();
   const [location] = useLocation();
@@ -316,6 +329,7 @@ function AccessGate({ children, requireDevice = false }: { children: ReactNode; 
 
 function DeniedPage() {
   const auth = useAuth();
+  const { user } = useUser();
   const { signOut } = useClerk();
   const [busy, setBusy] = useState(false);
   return (
@@ -325,6 +339,7 @@ function DeniedPage() {
         <p className="mt-7 font-mono-ui text-[10px] font-bold uppercase tracking-[.18em] text-[#879185]">Acceso restringido</p>
         <h1 className="mt-3 text-3xl font-bold tracking-[-.05em] text-[#203c34]">Este portal es solo para operadores.</h1>
         <p className="mt-4 leading-7 text-[#687c73]">Este tablet solo acepta una cuenta <strong>OPERADOR</strong>. Si entraste como supervisor o administrador, cierra sesión e inicia con el correo del trabajador; si aún no tiene acceso, el supervisor debe invitarlo desde la sección Trabajadores.</p>
+        <p className="mt-3 break-all text-sm font-semibold text-[#315e50]">Cuenta actual: {user?.primaryEmailAddress?.emailAddress ?? 'Verificando correo…'}</p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Link href="/" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#cfdbd3] px-5 font-semibold text-[#315e50] no-underline hover:bg-[#f1f4eb]" data-testid="link-denied-home">Volver al inicio</Link>
           <button type="button" disabled={busy || !auth.isLoaded} onClick={async () => { setBusy(true); await signOut({ redirectUrl: basePath || '/' }); }} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#315e50] px-5 font-bold text-white disabled:opacity-60" data-testid="button-denied-signout">{busy ? <LoaderCircle size={17} className="animate-spin" /> : <LogOut size={17} />} Cerrar sesión</button>
@@ -702,7 +717,20 @@ function AuthPage({ kind }: { kind: 'sign-in' | 'sign-up' }) {
   const { user } = useUser();
   const { signOut } = useClerk();
   const [switchingAccount, setSwitchingAccount] = useState(false);
+  const [switchError, setSwitchError] = useState('');
+  const invited = new URLSearchParams(window.location.search).has('__clerk_ticket');
+  const currentUser = useGetCurrentUser({
+    query: {
+      enabled: auth.isLoaded && !!auth.isSignedIn,
+      queryKey: [...getGetCurrentUserQueryKey(), auth.userId ?? 'signed-out'],
+      retry: false,
+    },
+  });
   if (!auth.isLoaded) return <LoadingScreen label="Verificando sesión" />;
+  if (invited && kind === 'sign-in') return <Redirect to={`/sign-up${window.location.search}`} />;
+  if (auth.isSignedIn && currentUser.isLoading) return <LoadingScreen label="Verificando permisos" />;
+  if (auth.isSignedIn && currentUser.isError) return <ErrorScreen title="No pudimos verificar tu acceso" detail="Reintenta para comprobar tu cuenta." onRetry={() => currentUser.refetch()} />;
+  if (auth.isSignedIn && !invited && currentUser.data?.role === 'OPERADOR') return <Redirect to="/worker" />;
 
   return (
     <main className="eco-grid flex min-h-[100dvh] flex-col items-center justify-center gap-6 bg-[#f4f2e8] px-4 py-10">
@@ -723,7 +751,13 @@ function AuthPage({ kind }: { kind: 'sign-in' | 'sign-up' }) {
               disabled={switchingAccount}
               onClick={async () => {
                 setSwitchingAccount(true);
-                await signOut({ redirectUrl: `${basePath}/sign-in` });
+                setSwitchError('');
+                try {
+                  await signOut({ redirectUrl: invited ? `${basePath}/sign-up${window.location.search}` : `${basePath}/sign-in` });
+                } catch {
+                  setSwitchError('No se pudo cerrar la sesión. Inténtalo nuevamente.');
+                  setSwitchingAccount(false);
+                }
               }}
               className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#315e50] px-5 font-bold text-white disabled:opacity-60"
               data-testid="button-switch-worker-account"
@@ -731,6 +765,7 @@ function AuthPage({ kind }: { kind: 'sign-in' | 'sign-up' }) {
               {switchingAccount ? <LoaderCircle size={17} className="animate-spin" /> : <LogOut size={17} />}
               {switchingAccount ? 'Cerrando sesión…' : 'Cambiar a la cuenta del trabajador'}
             </button>
+            {switchError && <p role="alert" className="mt-3 text-sm text-[#8e3931]">{switchError}</p>}
           </section>
         ) : kind === 'sign-in' ? (
           <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
@@ -748,7 +783,7 @@ function Router() {
   return (
     <ErrorBoundary resetKey={location}>
       <Switch>
-        <Route path="/" component={HomePage} />
+        <Route path="/" component={WorkerHomeRoute} />
         <Route path="/sign-in/*?" component={() => <AuthPage kind="sign-in" />} />
         <Route path="/sign-up/*?" component={() => <AuthPage kind="sign-up" />} />
         <Route path="/pair" component={PairPage} />
@@ -778,6 +813,8 @@ function ClerkRoutes() {
       appearance={clerkAppearance}
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
+      signInForceRedirectUrl={`${basePath}/worker`}
+      signUpForceRedirectUrl={`${basePath}/worker`}
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
       localization={{
