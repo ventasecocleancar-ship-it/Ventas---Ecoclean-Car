@@ -63,6 +63,7 @@ export async function sendOrderReceipt(order: Order, customerStatusUrl?: string)
       <p style="margin:0 0 22px;color:#668279">Hola ${escapeHtml(order.customer)}, guardamos los datos de tu servicio.</p>
       <table style="width:100%;border-collapse:collapse">
         <tr><td style="padding:9px 0;color:#668279">Orden</td><td style="padding:9px 0;text-align:right;font-weight:bold">${barcode}</td></tr>
+        ${order.branchName ? `<tr><td style="padding:9px 0;color:#668279">Sucursal</td><td style="padding:9px 0;text-align:right">${escapeHtml(order.branchName)}</td></tr>` : ""}
         <tr><td style="padding:9px 0;color:#668279">Patente</td><td style="padding:9px 0;text-align:right;font-weight:bold">${escapeHtml(order.plate)}</td></tr>
         <tr><td style="padding:9px 0;color:#668279">Servicio</td><td style="padding:9px 0;text-align:right">${escapeHtml(order.serviceName)}</td></tr>
         <tr><td style="padding:9px 0;color:#668279">Estado inicial</td><td style="padding:9px 0;text-align:right;font-weight:bold">INICIO · vehículo recibido</td></tr>

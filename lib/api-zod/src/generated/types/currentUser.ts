@@ -8,6 +8,7 @@
 import type { UserRole } from './userRole';
 
 export interface CurrentUser {
+  branchId?: number;
   id: string;
   displayName: string;
   role: UserRole;

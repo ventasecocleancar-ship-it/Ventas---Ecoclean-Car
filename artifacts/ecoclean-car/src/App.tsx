@@ -14,7 +14,7 @@ import {
   AuditEventSeverity, DiscountType, OrderStatus, PaymentMethod, ServiceCategory, VehicleSize,
   type AuditEvent, type Dashboard, type Order, type Service,
   getGetAuditEventsQueryKey, getGetCurrentUserQueryKey, getGetDashboardQueryKey, getGetOrderByBarcodeQueryKey, getGetOrderQueryKey, getGetOrdersQueryKey,
-  getGetBootstrapStatusQueryKey, getGetNotificationSettingsQueryKey, getGetServicesQueryKey, getGetUsersQueryKey, useCreateOrder, useCreateService, useDeleteService, useDeleteUser,
+  getGetBootstrapStatusQueryKey, getGetNotificationSettingsQueryKey, getGetServicesQueryKey, getGetUsersQueryKey, getGetBranchSettingsQueryKey, useGetBranchSettings, useCreateOrder, useCreateService, useDeleteService, useDeleteUser,
   useCreateOrderTrackingLink, useGetAuditEvents, useGetBootstrapStatus, useGetCurrentUser, useGetDashboard, useGetOrder, useGetOrders, useGetServices, useGetUsers,
   useGetOrderByBarcode, useGetNotificationSettings, useInviteUser, useRecordPayment, useSendBackupNotification, useSendOrderReceipt, useUpdateNotificationSettings, useUpdateOrder, useUpdateOrderStatus,
   useUpdateService, type UserAccount, UserRole,
@@ -22,6 +22,7 @@ import {
 import { WorkerManagementPage } from '@/pages/WorkerManagementPage';
 import { CustomerStatusPage } from '@/pages/CustomerStatusPage';
 import { AdminReportsPage } from '@/pages/AdminReportsPage';
+import { BranchesPage } from '@/pages/BranchesPage';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { AccountNameProvider, EditProfileButton, useAccountName } from '@/components/account-profile';
 import { BranchName, BranchSettingsCard, ServiceTimesCard, ServiceTimeRow, EditServiceTimesButton, EditBranchLocationButton } from '@/components/operations-settings';
@@ -35,6 +36,19 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 const queryClient = new QueryClient();
+function AuthCacheBoundary({ children }: { children: ReactNode }) {
+  const auth = useAuth();
+  const [cacheOwner, setCacheOwner] = useState<string | null | undefined>(undefined);
+  const userId = auth.userId ?? null;
+  useEffect(() => {
+    if (!auth.isLoaded || cacheOwner === userId) return;
+    queryClient.clear();
+    setCacheOwner(userId);
+  }, [auth.isLoaded, cacheOwner, userId]);
+  // Mount account-specific queries only after the previous identity's cache is gone.
+  if (!auth.isLoaded || cacheOwner !== userId) return <div role="status" className="p-8 text-center text-[#285c4d]">Preparando acceso…</div>;
+  return <>{children}</>;
+}
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const clerkPubKey = publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
@@ -276,9 +290,9 @@ function PortalGuard({ children }: { children: ReactNode }) {
   return <><Show when="signed-in">
     {currentUser.isLoading ? <div className="app-grid flex min-h-[60vh] items-center justify-center"><p className="rounded-2xl bg-[#faf8f0] px-5 py-4 text-sm font-semibold text-[#668279]">Verificando permisos…</p></div>
       : currentUser.isError || !currentUser.data ? <div role="alert" className="m-6 rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">No pudimos validar tu acceso. Actualiza la página o vuelve a ingresar.</div>
-          : currentUser.data.role === UserRole.OPERADOR && ['/dashboard', '/reports', '/audit', '/settings', '/workers'].includes(location) ? <Redirect to="/sign-in" />
+          : currentUser.data.role === UserRole.OPERADOR && ['/dashboard', '/reports', '/audit', '/settings', '/workers', '/branches'].includes(location) ? <Redirect to="/sign-in" />
           : currentUser.data.role === UserRole.OPERADOR ? <WorkerPortalRedirect />
-          : currentUser.data.role !== UserRole.ADMIN && (location === '/dashboard' || location === '/reports' || location === '/audit') ? <Redirect to="/orders" />
+          : currentUser.data.role !== UserRole.ADMIN && ['/dashboard', '/reports', '/audit', '/branches'].includes(location) ? <Redirect to="/orders" />
           : location === '/workers' && currentUser.data.role !== UserRole.ADMIN && currentUser.data.role !== UserRole.SUPERVISOR ? <Redirect to="/orders" />
           : currentUser.data.role === UserRole.CAJERO && location === '/worker' ? <div className="m-6 rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">Tu cuenta no tiene acceso a la tablet del trabajador. <Link href="/dashboard" className="ml-1 underline">Volver al portal</Link></div>
           : children}
@@ -298,6 +312,7 @@ function AppShell({ children }: { children: ReactNode }) {
     ...(isAdmin ? [{ href: '/dashboard', label: 'Resumen', icon: LayoutDashboard }] : []),
     { href: '/orders', label: 'Órdenes', icon: CarFront }, { href: '/services', label: 'Servicios', icon: Boxes },
     ...(canManageWorkers ? [{ href: '/workers', label: 'Trabajadores', icon: UsersRound }] : []),
+    ...(isAdmin ? [{ href: '/branches', label: 'Sucursales', icon: PanelLeft }] : []),
     ...(isAdmin ? [{ href: '/reports', label: 'Gestión y Excel', icon: FileSpreadsheet }] : []),
     ...(isAdmin ? [{ href: '/audit', label: 'Auditoría', icon: FileClock }] : []),
   ];
@@ -377,9 +392,9 @@ function OrdersPage() {
   const [scannerInput, setScannerInput] = useState('');
   const [scanRequest, setScanRequest] = useState({ value: '', attempt: 0 });
   const [scanError, setScanError] = useState('');
-  const query = useGetOrders({ search: search || undefined, status: (status || undefined) as typeof OrderStatus[keyof typeof OrderStatus] | undefined }, { query: { queryKey: getGetOrdersQueryKey({ search: search || undefined, status: (status || undefined) as typeof OrderStatus[keyof typeof OrderStatus] | undefined }), retry: false } });
+  const query = useGetOrders({ search: search || undefined, status: (status || undefined) as typeof OrderStatus[keyof typeof OrderStatus] | undefined }, { query: { queryKey: getGetOrdersQueryKey({ search: search || undefined, status: (status || undefined) as typeof OrderStatus[keyof typeof OrderStatus] | undefined }), retry: false, refetchInterval: 15_000 } });
   const scanQuery = useGetOrderByBarcode(scanRequest.value, { query: { queryKey: [...getGetOrderByBarcodeQueryKey(scanRequest.value), scanRequest.attempt], enabled: Boolean(scanRequest.value), retry: false } });
-  const orders = query.data ?? (query.isError ? demoOrders : []);
+  const orders = query.isError && clerkPubKey ? [] : query.data ?? (query.isError ? demoOrders : []);
   useEffect(() => {
     if (scanRequest.value && scanQuery.data) setLocation(`/orders/${scanQuery.data.id}`);
   }, [scanRequest.value, scanQuery.data, setLocation]);
@@ -400,7 +415,7 @@ function OrdersPage() {
   };
   return <div className="page-in">
     <PageTitle eyebrow="Flujo de vehículos" title="Órdenes" description="Sigue cada vehículo desde la entrada hasta la entrega." action={<Button asChild data-testid="button-orders-new" className="rounded-xl bg-[#1e6b58] font-bold text-[#fbf5e8] hover:bg-[#285c4d]"><Link href="/orders/new"><Plus size={17} /> Nueva orden</Link></Button>} />
-    {query.isError && <PreviewNotice />}
+    {query.isError && <div role="alert" className="mb-4 rounded-xl border border-[#e8c7bc] bg-[#fff1eb] p-4 text-sm">No se pudieron cargar las órdenes. <button className="font-bold underline" onClick={() => query.refetch()}>Reintentar</button></div>}
     <Card className="mb-4 border-[#dfe2d8] bg-[#faf8f0]">
       <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
         <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e4efe9] text-[#2f9274]"><ScanLine size={21} /></div>
@@ -428,7 +443,7 @@ function OrdersPage() {
       {orders.map(order => <Link href={`/orders/${order.id}`} key={order.id} data-testid={`row-order-${order.id}`} className="grid gap-3 border-b border-[#e7e8df] px-5 py-4 transition-colors last:border-0 hover:bg-[#f4f5ed] md:grid-cols-[1.15fr_1.3fr_1fr_.75fr_1fr_24px] md:items-center md:gap-4">
         <div><div className="flex items-center gap-2"><span className="mono text-xs font-bold text-[#285c4d]">{order.number}</span><span className="mono rounded bg-[#eee9de] px-1.5 py-0.5 text-[10px] text-[#75877e]">{order.plate}</span></div><p className="mt-1 text-[11px] text-[#8aa097]">{shortDate(order.createdAt)}</p></div>
         <div><p className="text-sm font-bold text-[#355d50]">{order.customer}</p><p className="mt-1 text-xs text-[#8aa097]">{order.phone}</p></div>
-        <div className="text-xs text-[#668279]">{order.serviceName}</div>
+        <div className="text-xs text-[#668279]">{order.serviceName}<p className="mt-1 text-[10px] font-semibold text-[#789087]">Sucursal: {order.branchName || 'Sucursal original'}</p></div>
         <div className="text-sm font-bold text-[#285c4d]">{money(order.price)}</div>
         <div><StatusBadge status={order.status} /></div>
         <ChevronRight size={16} className="hidden text-[#a5b4ac] md:block" />
@@ -440,8 +455,13 @@ function OrdersPage() {
 
 function NewOrderPage() {
   const [, setLocation] = useLocation();
-  const servicesQuery = useGetServices({ query: { queryKey: getGetServicesQueryKey(), retry: false } });
-  const services = servicesQuery.data ?? demoServices;
+  const branchQuery = useGetBranchSettings({ query: { queryKey: getGetBranchSettingsQueryKey(), retry: false, refetchInterval: 15_000 } });
+  const [orderBranch, setOrderBranch] = useState<{ id: number; name: string } | null>(null);
+  useEffect(() => {
+    if (!orderBranch && branchQuery.data?.id) setOrderBranch({ id: branchQuery.data.id, name: branchQuery.data.name });
+  }, [orderBranch, branchQuery.data]);
+  const servicesQuery = useGetServices({ query: { queryKey: getGetServicesQueryKey(), retry: false, refetchInterval: 5_000, refetchOnWindowFocus: true } });
+  const services = servicesQuery.data ?? (clerkPubKey ? [] : demoServices);
   const activeServices = services.filter(service => service.active);
   const create = useCreateOrder();
   const [form, setForm] = useState({ plate: '', customer: '', phone: '', email: '', priceOverride: '' });
@@ -514,8 +534,13 @@ function NewOrderPage() {
       return;
     }
     setError('');
+    if (!orderBranch || orderBranch.id !== branchQuery.data?.id) {
+      setError('La sucursal cambió o aún no está disponible. Revisa la ubicación de esta orden antes de guardar.');
+      return;
+    }
     create.mutate({
       data: {
+        branchId: orderBranch.id,
         plate: form.plate.toUpperCase(),
         customer: form.customer,
         phone: form.phone,
@@ -532,12 +557,17 @@ function NewOrderPage() {
         queryClient.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
         setLocation(`/orders/${order.id}`);
       },
-      onError: () => setError('No pudimos guardar la orden. Revisa tu conexión e inténtalo nuevamente.'),
+      onError: err => setError((err as { data?: { error?: string } }).data?.error || 'No pudimos guardar la orden. Revisa tu conexión e inténtalo nuevamente.'),
     });
   };
   return <div className="page-in max-w-4xl">
     <Link href="/orders" data-testid="link-back-orders" className="mb-6 inline-flex items-center gap-2 text-xs font-bold text-[#668279] hover:text-[#1e6b58]"><ArrowLeft size={15} /> Volver a órdenes</Link>
     <PageTitle eyebrow="Ingreso de vehículo" title="Nueva orden" description="Registra lo esencial. El equipo completa el resto en movimiento." />
+    <div className="mb-5 rounded-xl border border-[#cbd9cf] bg-[#e4efe9] p-4 text-sm text-[#285c4d]">
+      <strong>Sucursal de esta orden: {orderBranch?.name ?? 'Cargando…'}</strong>
+      {branchQuery.data?.id && orderBranch && orderBranch.id !== branchQuery.data.id && <Button type="button" variant="outline" className="ml-3" onClick={() => setOrderBranch({ id: branchQuery.data!.id!, name: branchQuery.data!.name })}>Usar sucursal actual: {branchQuery.data.name}</Button>}
+      {branchQuery.isError && <button type="button" className="ml-3 underline" onClick={() => branchQuery.refetch()}>Reintentar carga de sucursal</button>}
+    </div>
     <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[1.25fr_.75fr]">
       <Card className="border-[#dfe2d8] bg-[#faf8f0]">
         <CardHeader><CardTitle className="display-font text-lg text-[#173a32]">Datos del cliente</CardTitle><p className="text-xs text-[#789087]">La patente será el identificador rápido de esta visita.</p></CardHeader>
@@ -622,8 +652,8 @@ function NewOrderPage() {
 function OrderDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const query = useGetOrder(id, { query: { queryKey: getGetOrderQueryKey(id), retry: false } });
-  const order = query.data ?? (query.isError ? demoOrders.find(item => item.id === id) : undefined);
+  const query = useGetOrder(id, { query: { queryKey: getGetOrderQueryKey(id), retry: false, refetchInterval: 15_000 } });
+  const order = query.isError && clerkPubKey ? undefined : query.data ?? (query.isError ? demoOrders.find(item => item.id === id) : undefined);
   const [liveNow, setLiveNow] = useState(Date.now());
   const updateStatus = useUpdateOrderStatus();
   const recordPayment = useRecordPayment();
@@ -744,6 +774,7 @@ function OrderDetailPage() {
         <div className="flex items-center gap-3"><span className="mono text-sm font-bold text-[#2f9274]">{order.number}</span><StatusBadge status={order.status} /></div>
         <h1 data-testid="text-order-detail-title" className="display-font mt-3 text-4xl font-bold tracking-[-.05em] text-[#173a32]">{order.plate}</h1>
         <p className="mt-1 text-sm text-[#789087]">{order.serviceName} · {vehicleSizeLabel(order.vehicleSize)} · ingresado {shortDate(order.createdAt)}</p>
+        <p className="mt-2 text-xs font-bold text-[#285c4d]">Sucursal: {order.branchName || 'Sucursal original'}</p>
       </div>
       <div className="flex gap-2">
         <Button type="button" data-testid="button-print-ticket" variant="outline" onClick={() => window.print()} className="rounded-xl border-[#ccd9d1] bg-[#faf8f0] text-[#285c4d]"><Printer size={16} /> Imprimir ticket</Button>
@@ -846,13 +877,13 @@ function OrderDetailPage() {
 function TimelineItem({ title, detail, time, current = false }: { title: string; detail: string; time: string; current?: boolean }) { return <div className="flex gap-3"><span className={`mt-1 h-2.5 w-2.5 rounded-full ${current ? 'bg-[#f0bd3e] ring-4 ring-[#fff0c9]' : 'bg-[#4d9d7b]'}`} /><div className="flex-1"><div className="flex justify-between gap-3"><p className="text-xs font-bold text-[#355d50]">{title}</p><span className="text-[10px] text-[#8aa097]">{time}</span></div><p className="mt-1 text-xs text-[#789087]">{detail}</p></div></div>; }
 
 function ServicesPage() {
-  const query = useGetServices({ query: { queryKey: getGetServicesQueryKey(), retry: false } });
+  const query = useGetServices({ query: { queryKey: getGetServicesQueryKey(), retry: false, refetchInterval: 5_000, refetchOnWindowFocus: true } });
   const currentUser = useGetCurrentUser({ query: { queryKey: getGetCurrentUserQueryKey(), retry: false } });
-  const canEditEstimates = currentUser.data?.role === UserRole.ADMIN;
+  const canManageServices = currentUser.data?.role === UserRole.ADMIN;
   const create = useCreateService();
   const updateService = useUpdateService();
   const removeService = useDeleteService();
-  const services = query.data ?? (query.isError ? demoServices : []);
+  const services = query.isError && clerkPubKey ? [] : query.data ?? (query.isError ? demoServices : []);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const emptyForm = () => ({
@@ -872,6 +903,7 @@ function ServicesPage() {
     setForm(emptyForm());
   };
   const beginEdit = (service: Service) => {
+    if (!canManageServices) return;
     setEditingId(service.id);
     setForm({
       name: service.name,
@@ -891,6 +923,7 @@ function ServicesPage() {
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (!canManageServices) return;
     setNotice('');
     const estimatedMinutes = form.estimatedMinutes.trim() ? Number(form.estimatedMinutes) : null;
     if (estimatedMinutes !== null && (!Number.isSafeInteger(estimatedMinutes) || estimatedMinutes < 1 || estimatedMinutes > 1440)) {
@@ -906,20 +939,21 @@ function ServicesPage() {
       priceLarge: Number(form.priceLarge),
     };
     if (editingId !== null) {
-      const data = { ...serviceFields, ...(canEditEstimates ? { estimatedMinutes } : {}) };
+      const data = { ...serviceFields, estimatedMinutes };
       updateService.mutate({ id: editingId, data }, {
         onSuccess: () => saveSuccess('Servicio y precios actualizados. Las órdenes anteriores mantienen sus valores.'),
         onError: () => setNotice('No pudimos actualizar el servicio.'),
       });
       return;
     }
-    const data = { ...serviceFields, estimatedMinutes: canEditEstimates ? estimatedMinutes : null };
+    const data = { ...serviceFields, estimatedMinutes };
     create.mutate({ data }, {
       onSuccess: () => saveSuccess('Servicio agregado al catálogo.'),
       onError: () => setNotice('No pudimos guardar el servicio.'),
     });
   };
   const remove = (service: Service) => {
+    if (!canManageServices) return;
     if (!window.confirm(`¿Quitar “${service.name}” del catálogo activo? No aparecerá en nuevas órdenes; las órdenes anteriores se conservan.`)) return;
     removeService.mutate({ id: service.id }, {
       onSuccess: () => {
@@ -930,6 +964,7 @@ function ServicesPage() {
     });
   };
   const restore = (service: Service) => {
+    if (!canManageServices) return;
     updateService.mutate({ id: service.id, data: { active: true } }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetServicesQueryKey() });
@@ -941,10 +976,12 @@ function ServicesPage() {
   const saving = create.isPending || updateService.isPending;
   const categories = [ServiceCategory.LAVADO, ServiceCategory.ADICIONAL, ServiceCategory.ESPECIALIZADO, ServiceCategory.GENERAL];
   return <div className="page-in">
-    <PageTitle eyebrow="Catálogo de atención" title="Servicios" description="Edita nombres y precios por tamaño. Los tiempos estándar solo los modifica ADMIN." action={<Button type="button" data-testid="button-open-service-form" onClick={() => { setEditingId(null); setForm(emptyForm()); setOpen(true); }} className="rounded-xl bg-[#1e6b58] font-bold text-[#fbf5e8] hover:bg-[#285c4d]"><Plus size={17} /> Nuevo servicio</Button>} />
-    {query.isError && <PreviewNotice />}
+    <PageTitle eyebrow="Catálogo de atención" title="Servicios" description={canManageServices ? "Administra los servicios, precios y tiempos estándar." : "Consulta los servicios, precios y tiempos definidos por ADMIN."} action={canManageServices ? <Button type="button" data-testid="button-open-service-form" onClick={() => { setEditingId(null); setForm(emptyForm()); setOpen(true); }} className="rounded-xl bg-[#1e6b58] font-bold text-[#fbf5e8] hover:bg-[#285c4d]"><Plus size={17} /> Nuevo servicio</Button> : undefined} />
+    {currentUser.data && !canManageServices && <p data-testid="status-services-readonly" className="mb-4 rounded-xl bg-[#e4efe9] p-4 text-sm text-[#285c4d]">Catálogo de solo lectura. Solo ADMIN puede crear, editar, quitar o reactivar servicios.</p>}
+    <p data-testid="status-service-sync" className="mb-4 text-xs text-[#668279]">Los tiempos guardados por ADMIN se actualizan automáticamente aquí cada 5 segundos. <button type="button" data-testid="button-refresh-services" className="font-bold underline" disabled={query.isFetching} onClick={() => query.refetch()}>{query.isFetching ? 'Actualizando…' : 'Actualizar ahora'}</button></p>
+    {query.isError && <div role="alert" className="mb-4 rounded-xl border border-[#e8c7bc] bg-[#fff1eb] p-4 text-sm">No se pudieron cargar los servicios. Usa “Actualizar ahora” para reintentar.</div>}
     {notice && <div data-testid="status-service-notice" className="mb-5 rounded-xl border border-[#bcd9c8] bg-[#e4f1e8] px-4 py-3 text-xs font-semibold text-[#2d765e]">{notice}</div>}
-    {open && <Card className="mb-5 border-[#bdd7c6] bg-[#eef6ef]">
+    {open && canManageServices && <Card className="mb-5 border-[#bdd7c6] bg-[#eef6ef]">
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <div><CardTitle className="display-font text-lg text-[#173a32]">{editingId !== null ? 'Editar servicio' : 'Nuevo servicio'}</CardTitle><p className="text-xs text-[#668279]">Los cambios de catálogo no modifican órdenes ya registradas.</p></div>
         <button type="button" data-testid="button-close-service-form" onClick={closeForm} aria-label="Cerrar formulario"><X size={18} className="text-[#668279]" /></button>
@@ -954,7 +991,7 @@ function ServicesPage() {
           <div><Label htmlFor="service-name">Nombre</Label><Input id="service-name" data-testid="input-service-name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required className="mt-2 bg-[#fbf8ef]" placeholder="Lavado de motor" /></div>
           <div><Label htmlFor="service-category">Categoría</Label><select id="service-category" data-testid="select-service-category" value={form.category} onChange={e => setForm({ ...form, category: e.target.value as typeof form.category })} className="mt-2 h-10 w-full rounded-md border border-[#d7ded5] bg-[#fbf8ef] px-3 text-sm text-[#355d50]">{categories.map(category => <option key={category} value={category}>{serviceCategoryLabel(category)}</option>)}</select></div>
           <div className="md:col-span-2"><Label htmlFor="service-description">Descripción</Label><Input id="service-description" data-testid="input-service-description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} className="mt-2 bg-[#fbf8ef]" placeholder="Qué incluye…" /></div>
-          {canEditEstimates ? <div className="md:col-span-2"><Label htmlFor="service-estimated-minutes">Tiempo estándar en minutos</Label><Input id="service-estimated-minutes" data-testid="input-service-estimated-minutes" type="number" min="1" max="1440" step="1" value={form.estimatedMinutes} onChange={e => setForm({ ...form, estimatedMinutes: e.target.value })} className="mt-2 max-w-xs bg-[#fbf8ef]" placeholder="Por configurar" /><p className="mt-1 text-[10px] text-[#789087]">Solo ADMIN puede modificarlo. Se aplica a órdenes nuevas y no cambia el historial.</p></div> : <div className="md:col-span-2 rounded-lg bg-[#f1f2eb] px-3 py-2 text-xs text-[#668279]">El tiempo estándar solo puede editarlo una cuenta ADMIN.</div>}
+          <div className="md:col-span-2"><Label htmlFor="service-estimated-minutes">Tiempo estándar en minutos</Label><Input id="service-estimated-minutes" data-testid="input-service-estimated-minutes" type="number" min="1" max="1440" step="1" value={form.estimatedMinutes} onChange={e => setForm({ ...form, estimatedMinutes: e.target.value })} className="mt-2 max-w-xs bg-[#fbf8ef]" placeholder="Por configurar" /><p className="mt-1 text-[10px] text-[#789087]">Solo ADMIN puede modificarlo. Se aplica a órdenes nuevas y no cambia el historial.</p></div>
           <fieldset className="grid gap-3 sm:grid-cols-3 md:col-span-2">
             <legend className="mb-2 text-xs font-bold text-[#355d50]">Precios por tamaño de vehículo</legend>
             {[
@@ -979,14 +1016,14 @@ function ServicesPage() {
               <h3 data-testid={`text-service-name-${service.id}`} className="display-font mt-5 text-lg font-bold text-[#173a32]">{service.name}</h3>
               <p className="mt-2 min-h-10 text-xs leading-5 text-[#789087]">{service.description || 'Sin descripción.'}</p>
               <div data-testid={`text-service-estimate-${service.id}`} className={`mt-3 inline-flex rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${service.estimatedMinutes === null ? 'bg-[#fff0c9] text-[#906d19]' : 'bg-[#e4efe9] text-[#2d765e]'}`}>{service.estimatedMinutes === null ? 'Tiempo por configurar' : `${service.estimatedMinutes} min estimados`}</div>
-              {canEditEstimates && <div className="mt-3" data-testid={`editor-service-time-${service.id}`}><ServiceTimeRow service={service} compact /></div>}
+              {canManageServices && <div className="mt-3" data-testid={`editor-service-time-${service.id}`}><ServiceTimeRow service={service} compact /></div>}
               <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#e7e8df] pt-4">
                 {[['Pequeño', service.priceSmall], ['Mediano', service.priceMedium], ['Grande', service.priceLarge]].map(([label, price]) => <div key={label} className="rounded-lg bg-[#f1f2eb] p-2"><p className="text-[9px] uppercase tracking-wide text-[#8aa097]">{label}</p><strong className="mt-1 block text-xs text-[#285c4d]">{money(Number(price))}</strong></div>)}
               </div>
-              <div className="mt-4 flex flex-wrap gap-2">
+              {canManageServices && <div className="mt-4 flex flex-wrap gap-2">
                 <Button type="button" data-testid={`button-edit-service-${service.id}`} onClick={() => beginEdit(service)} variant="outline" className="h-9 rounded-lg border-[#ccd9d1] px-3 text-xs font-bold text-[#285c4d]"><Pencil size={13} /> Editar</Button>
                 {service.active ? <Button type="button" data-testid={`button-remove-service-${service.id}`} disabled={removeService.isPending} onClick={() => remove(service)} variant="outline" className="h-9 rounded-lg border-[#e6c9be] px-3 text-xs font-bold text-[#a64a30]"><Trash2 size={13} /> Quitar</Button> : <Button type="button" data-testid={`button-restore-service-${service.id}`} disabled={updateService.isPending} onClick={() => restore(service)} variant="outline" className="h-9 rounded-lg border-[#bcd9c8] px-3 text-xs font-bold text-[#2d765e]"><RefreshCw size={13} /> Reactivar</Button>}
-              </div>
+              </div>}
             </CardContent>
           </Card>)}
         </div>
@@ -1112,6 +1149,7 @@ function Router() {
       <Route path="/track/:token" component={CustomerStatusPage} />
       <Route path="/worker"><PortalGuard><Redirect to="/workers" /></PortalGuard></Route>
       <Route path="/workers"><PortalGuard><AppShell><WorkerManagementPage /></AppShell></PortalGuard></Route>
+      <Route path="/branches"><PortalGuard><AppShell><BranchesPage /></AppShell></PortalGuard></Route>
       <Route path="/dashboard"><PortalGuard><AppShell><EditServiceTimesButton /><DashboardPage /></AppShell></PortalGuard></Route>
       <Route path="/reports"><PortalGuard><AppShell><AdminReportsPage /></AppShell></PortalGuard></Route>
       <Route path="/orders/new"><PortalGuard><AppShell><NewOrderPage /></AppShell></PortalGuard></Route>
@@ -1126,6 +1164,6 @@ function Router() {
 }
 
 export default function App() {
-  const routes = clerkPubKey ? <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{ signIn: { start: { title: 'Bienvenido de vuelta', subtitle: 'Accede al pulso de tu sucursal' } }, signUp: { start: { title: 'Crea tu acceso', subtitle: 'Empieza a operar con claridad' } } }}><AccountNameProvider><Router /></AccountNameProvider></ClerkProvider> : <Router />;
+  const routes = clerkPubKey ? <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{ signIn: { start: { title: 'Bienvenido de vuelta', subtitle: 'Accede al pulso de tu sucursal' } }, signUp: { start: { title: 'Crea tu acceso', subtitle: 'Empieza a operar con claridad' } } }}><AuthCacheBoundary><AccountNameProvider><Router /></AccountNameProvider></AuthCacheBoundary></ClerkProvider> : <Router />;
   return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath}>{routes}</WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>;
 }

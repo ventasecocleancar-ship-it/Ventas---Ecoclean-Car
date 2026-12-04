@@ -14,6 +14,8 @@ import type { ReceiptEmailStatus } from './receiptEmailStatus';
 import type { VehicleSize } from './vehicleSize';
 
 export interface Order {
+  branchId?: number;
+  branchName?: string;
   id: number;
   number: string;
   plate: string;

@@ -3,13 +3,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetBranchSettingsQueryKey, getGetServicesQueryKey, useGetBranchSettings,
   useGetCurrentUser, useGetServices, useUpdateBranchSettings, useUpdateService,
-  type Service,
+  type Service, type BranchSettings,
 } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Link } from 'wouter';
 
 export function EditBranchLocationButton() {
   const account = useGetCurrentUser();
@@ -27,6 +28,9 @@ export function EditBranchLocationButton() {
           <DialogDescription>Los cambios del ADMIN se reflejan en el sistema del supervisor y en la tablet.</DialogDescription>
         </DialogHeader>
         <BranchSettingsCard />
+        <Button asChild variant="outline" className="w-full border-[#cbd9cf] text-[#285c4d]">
+          <Link href="/branches" onClick={() => setOpen(false)}>Gestionar sucursales y asignar supervisores</Link>
+        </Button>
       </DialogContent>
     </Dialog>
   </>;
@@ -65,7 +69,7 @@ export function BranchSettingsCard() {
   const canEdit = account.data?.role === 'ADMIN';
   const save = useUpdateBranchSettings();
   const client = useQueryClient();
-  const [form, setForm] = useState({ name: '', address: '' });
+  const [form, setForm] = useState<BranchSettings>({ name: '', address: '' });
   const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState('');
   useEffect(() => {
@@ -74,7 +78,7 @@ export function BranchSettingsCard() {
   function submit(event: FormEvent) {
     event.preventDefault();
     setNotice('');
-    save.mutate({ data: { name: form.name.trim(), address: form.address.trim() } }, {
+    save.mutate({ data: { id: form.id, name: form.name.trim(), address: form.address.trim() } }, {
       onSuccess: data => {
         client.setQueryData(getGetBranchSettingsQueryKey(), data);
         setForm(data);
@@ -86,7 +90,7 @@ export function BranchSettingsCard() {
   }
   return <Card className="border-[#dfe2d8] bg-[#faf8f0]">
     <CardHeader><CardTitle className="text-lg text-[#173a32]">Sucursal activa</CardTitle>
-      <p className="text-xs text-[#71877e]">Nombre y dirección compartidos por este sistema y sus tablets. Solo ADMIN puede editarlos.</p>
+      <p className="text-xs text-[#71877e]">Esta es tu sucursal de trabajo. El ADMIN asigna la ubicación de cada supervisor y trabajador desde Sucursales.</p>
     </CardHeader>
     <CardContent>
       {account.data && !canEdit && <p data-testid="status-branch-readonly" className="mb-4 rounded-lg bg-[#e4efe9] p-3 text-xs text-[#285c4d]">Vista de solo lectura. El ADMIN puede cambiar esta ubicación desde el botón “Editar ubicación”.</p>}
@@ -105,7 +109,7 @@ export function BranchSettingsCard() {
 
 export function ServiceTimesCard() {
   const account = useGetCurrentUser();
-  const services = useGetServices({ query: { queryKey: getGetServicesQueryKey(), retry: false, refetchInterval: 15_000 } });
+  const services = useGetServices({ query: { queryKey: getGetServicesQueryKey(), retry: false, refetchInterval: 5_000, refetchOnWindowFocus: true } });
   if (account.data?.role !== 'ADMIN') return null;
   return <Card className="mb-5 border-[#dfe2d8] bg-[#faf8f0]">
     <CardHeader><CardTitle className="text-lg text-[#173a32]">Tiempos de servicio</CardTitle>

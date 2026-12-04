@@ -549,6 +549,74 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Order"
+  /branches:
+    get:
+      operationId: getBranches
+      tags: [users]
+      responses:
+        "200":
+          description: Branches visible to ADMIN
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Branch"
+    post:
+      operationId: createBranch
+      tags: [users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BranchInput"
+      responses:
+        "201":
+          description: Created branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branch"
+  /branches/assignments:
+    put:
+      operationId: assignStaffBranch
+      tags: [users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BranchAssignment"
+      responses:
+        "200":
+          description: Saved staff assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchAssignment"
+  /branches/{id}:
+    patch:
+      operationId: updateBranch
+      tags: [users]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BranchUpdate"
+      responses:
+        "200":
+          description: Updated branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branch"
   /settings/branch:
     get:
       operationId: getBranchSettings
@@ -724,8 +792,35 @@ components:
       type: object
       required: [name, address]
       properties:
+        id: { type: integer }
         name: { type: string, minLength: 1, maxLength: 100 }
         address: { type: string, maxLength: 250 }
+    BranchInput:
+      type: object
+      required: [name, address]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        address: { type: string, maxLength: 250 }
+    BranchUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        address: { type: string, maxLength: 250 }
+        active: { type: boolean }
+    Branch:
+      type: object
+      required: [id, name, address, active]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        address: { type: string }
+        active: { type: boolean }
+    BranchAssignment:
+      type: object
+      required: [email, branchId]
+      properties:
+        email: { type: string, format: email }
+        branchId: { type: integer, minimum: 1 }
     HealthStatus:
       type: object
       properties:
@@ -797,6 +892,8 @@ components:
       type: object
       required: [id, number, plate, customer, phone, customerEmail, receiptEmailStatus, receiptSentAt, serviceId, serviceName, estimatedMinutes, serviceStartedAt, estimatedFinishAt, serviceFinishedAt, actualDurationMinutes, workerCount, workerName, workerPartnerName, vehicleSize, subtotal, discountType, discountValue, discountAmount, price, backupNotificationStatus, backupNotificationEmail, backupNotifiedAt, status, createdAt, updatedAt, enteredBy, lastActionBy, paymentMethod, barcode]
       properties:
+        branchId: { type: integer }
+        branchName: { type: string }
         id: { type: integer }
         number: { type: string }
         plate: { type: string }
@@ -923,6 +1020,7 @@ components:
       type: object
       required: [id, displayName, role]
       properties:
+        branchId: { type: integer }
         id: { type: string }
         displayName: { type: string }
         role:
@@ -948,6 +1046,7 @@ components:
       type: object
       required: [plate, customer, phone, serviceIds, vehicleSize]
       properties:
+        branchId: { type: integer, minimum: 1, description: Expected operating branch to prevent submitting a stale form after reassignment }
         plate: { type: string, minLength: 2 }
         customer: { type: string, minLength: 1 }
         phone: { type: string }
@@ -1020,6 +1119,7 @@ components:
       type: object
       required: [id, email, firstName, lastName, role, status, createdAt]
       properties:
+        branchId: { type: integer }
         id: { type: string }
         email: { type: string, format: email }
         firstName: { type: string }

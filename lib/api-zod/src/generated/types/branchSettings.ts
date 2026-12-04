@@ -7,6 +7,7 @@
  */
 
 export interface BranchSettings {
+  id?: number;
   /**
      * @minLength 1
      * @maxLength 100

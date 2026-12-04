@@ -32,6 +32,9 @@ import {
 } from "../lib/order-receipt";
 import { calculateOrderDiscount, recalculateOrderDiscount } from "../lib/order-pricing";
 import { acceptedInvitationRole } from "../lib/invitation-role";
+import { ensureBranches, staffBranchId, setStaffBranch, currentBranch, requestBranchIds } from "../lib/branch-access";
+import { branchRoutes } from "./branches";
+import { branchResource } from "../lib/branch-policy";
 import {
   auditEvents,
   customerStatusTokens,
@@ -39,6 +42,8 @@ import {
   notificationSettings,
   managementSettings,
   branchSettings,
+  branches,
+  staffBranchAssignments,
   orders,
   services,
   workerDeviceBindings,
@@ -79,6 +84,7 @@ type RequestActor = {
   userId: string;
   displayName: string;
   role: UserRole;
+  email?: string;
 };
 
 const requestActors = new WeakMap<Request, RequestActor>();
@@ -203,6 +209,8 @@ function serializeOrder(order: Order) {
     ? Math.max(0, Math.round((order.serviceFinishedAt.getTime() - order.serviceStartedAt.getTime()) / 60_000))
     : null;
   return {
+    branchId: order.branchId,
+    branchName: order.branchName || "Sucursal original",
     id: order.id,
     number: orderNumber(order.id),
     plate: order.plate,
@@ -692,6 +700,7 @@ async function ensureSeeded() {
 }
 
 router.use(async (_req, _res, next) => {
+  await ensureBranches();
   await ensureSeeded();
   next();
 });
@@ -742,6 +751,7 @@ router.use(async (req, res, next): Promise<void> => {
         }
         actor = {
           userId,
+          email: primaryEmail(user).toLowerCase(),
           displayName: [user.firstName, user.lastName].filter(Boolean).join(" ") || primaryEmail(user) || "Colaborador",
           role: userRole(user.publicMetadata),
         };
@@ -758,6 +768,13 @@ router.use(async (req, res, next): Promise<void> => {
   }
 
   requestActors.set(req, actor);
+  const assignedBranch = actor.email ? await staffBranchId(actor.email) : 1;
+  requestBranchIds.set(req, assignedBranch);
+  const operatingBranch = await currentBranch(req);
+  if (!operatingBranch?.active) {
+    res.status(403).json({ error: "Tu sucursal no está activa. Solicita al ADMIN revisar tu asignación." });
+    return;
+  }
   const supervisorTools = req.path === "/worker/team" ||
     req.path.startsWith("/worker/team/") ||
     req.path === "/worker/invitations";
@@ -780,8 +797,27 @@ router.use(async (req, res, next): Promise<void> => {
     res.status(403).json({ error: "La cuenta de operador solo puede acceder a la tablet del trabajador" });
     return;
   }
+  if (actor.role !== "ADMIN") {
+    const { orderId, workerUserId, invalid } = branchResource(req.path);
+    if (invalid) { res.status(404).json({ error: "Recurso no encontrado" }); return; }
+    if (orderId !== null) {
+      const [order] = await db.select({ id: orders.id }).from(orders)
+        .where(and(eq(orders.id, orderId), eq(orders.branchId, assignedBranch))).limit(1);
+      if (!order) { res.status(404).json({ error: "Orden no encontrada en tu sucursal" }); return; }
+    }
+    if (workerUserId && actor.role === "SUPERVISOR") {
+      try {
+        const target = await clerkClient.users.getUser(workerUserId);
+        if (await staffBranchId(primaryEmail(target)) !== assignedBranch) {
+          res.status(404).json({ error: "Trabajador no encontrado en tu sucursal" }); return;
+        }
+      } catch { res.status(404).json({ error: "Trabajador no encontrado" }); return; }
+    }
+  }
   next();
 });
+
+router.use(branchRoutes(requireAdmin, addAudit));
 
 router.get("/me", (req, res) => {
   const actor = requestActors.get(req);
@@ -789,7 +825,7 @@ router.get("/me", (req, res) => {
     res.status(401).json({ error: "Debes iniciar sesión para operar EcoClean Car" });
     return;
   }
-  res.json({ id: actor.userId, displayName: actor.displayName, role: actor.role });
+  res.json({ id: actor.userId, displayName: actor.displayName, role: actor.role, branchId: requestBranchIds.get(req) });
 });
 
 router.get("/dashboard", async (req, res) => {
@@ -992,6 +1028,8 @@ router.put("/reports/import", async (req, res) => {
         continue;
       }
       const [inserted] = await tx.insert(orders).values({
+        branchId: requestBranchIds.get(req) ?? 1,
+        branchName: (await currentBranch(req))?.name ?? "Sucursal original",
         plate: String(sale.plate).trim().toUpperCase(),
         customer: "Cliente importado desde Excel",
         serviceId: primaryService.id,
@@ -1025,13 +1063,10 @@ router.get("/services", async (req, res) => {
 });
 
 router.post("/services", async (req, res) => {
-  const actor = requireActor(req, res);
-  if (!actor) return;
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const actor = admin.userId;
   const input = CreateServiceBody.parse(req.body);
-  if (input.estimatedMinutes !== null && requestActors.get(req)?.role !== "ADMIN") {
-    res.status(403).json({ error: "Solo ADMIN puede definir el tiempo estándar del servicio" });
-    return;
-  }
   const [created] = await db.insert(services).values({
     name: input.name.trim(),
     description: input.description.trim(),
@@ -1052,8 +1087,9 @@ router.post("/services", async (req, res) => {
 });
 
 router.patch("/services/:id", async (req, res) => {
-  const actor = requireActor(req, res);
-  if (!actor) return;
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const actor = admin.userId;
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "Identificador de servicio inválido" });
@@ -1062,10 +1098,6 @@ router.patch("/services/:id", async (req, res) => {
   const input = UpdateServiceBody.parse(req.body);
   if (Object.keys(input).length === 0) {
     res.status(400).json({ error: "Incluye al menos un cambio para el servicio" });
-    return;
-  }
-  if (input.estimatedMinutes !== undefined && requestActors.get(req)?.role !== "ADMIN") {
-    res.status(403).json({ error: "Solo ADMIN puede modificar el tiempo estándar del servicio" });
     return;
   }
   const [existing] = await db.select().from(services).where(eq(services.id, id)).limit(1);
@@ -1100,8 +1132,9 @@ router.patch("/services/:id", async (req, res) => {
 });
 
 router.delete("/services/:id", async (req, res) => {
-  const actor = requireActor(req, res);
-  if (!actor) return;
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const actor = admin.userId;
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     res.status(400).json({ error: "Identificador de servicio inválido" });
@@ -1129,6 +1162,7 @@ router.get("/orders", async (req, res) => {
   if (!requireActor(req, res)) return;
   const query = GetOrdersQueryParams.parse(req.query);
   const filters = [];
+  if (requestActors.get(req)?.role !== "ADMIN") filters.push(eq(orders.branchId, requestBranchIds.get(req) ?? 1));
   if (query.status) filters.push(eq(orders.status, query.status));
   if (query.search) {
     const term = `%${query.search.trim()}%`;
@@ -1156,7 +1190,13 @@ router.get("/orders", async (req, res) => {
 router.post("/orders", async (req, res) => {
   const actor = requireActor(req, res);
   if (!actor) return;
+  const branch = await currentBranch(req);
+  if (!branch?.active) { res.status(400).json({ error: "Selecciona una sucursal activa antes de crear una orden" }); return; }
   const input = CreateOrderBody.parse(req.body);
+  if (input.branchId !== undefined && input.branchId !== branch.id) {
+    res.status(409).json({ error: "Tu sucursal cambió mientras completabas la orden. Revisa y confirma la nueva ubicación antes de guardar." });
+    return;
+  }
   const requestedIds = [...new Set(input.serviceIds)];
   if (requestedIds.length !== input.serviceIds.length) {
     res.status(400).json({ error: "No puedes agregar el mismo servicio más de una vez" });
@@ -1202,6 +1242,8 @@ router.post("/orders", async (req, res) => {
   const [created] = await db
     .insert(orders)
     .values({
+      branchId: branch.id,
+      branchName: branch.name,
       plate: input.plate.trim().toUpperCase(),
       customer: input.customer.trim(),
       phone: input.phone.trim(),
@@ -1277,8 +1319,12 @@ router.get("/worker/team", async (req, res): Promise<void> => {
     ]);
     const devicesByUser = new Map(activeBindings.map((binding) => [binding.userId, binding]));
     const pairingByEmail = new Map(activePairingCodes.map((code) => [code.email.toLowerCase(), code]));
+    const assignments = await db.select().from(staffBranchAssignments);
+    const branchByEmail = new Map(assignments.map(assignment => [assignment.email, assignment.branchId]));
+    const visibleEmail = (email: string) => actor.role === "ADMIN" ||
+      (branchByEmail.get(email.toLowerCase()) ?? 1) === requestBranchIds.get(req);
     const workers = users.data
-      .filter((user) => userRole(user.publicMetadata) === "OPERADOR")
+      .filter((user) => userRole(user.publicMetadata) === "OPERADOR" && visibleEmail(primaryEmail(user)))
       .map((user) => {
         const email = primaryEmail(user).toLowerCase();
         const device = devicesByUser.get(user.id);
@@ -1294,7 +1340,7 @@ router.get("/worker/team", async (req, res): Promise<void> => {
       });
     const knownEmails = new Set(workers.map((worker) => worker.email));
     const pending = invitations.data
-      .filter((invitation) => userRole(invitation.publicMetadata) === "OPERADOR" && !knownEmails.has(invitation.emailAddress.toLowerCase()))
+      .filter((invitation) => userRole(invitation.publicMetadata) === "OPERADOR" && visibleEmail(invitation.emailAddress) && !knownEmails.has(invitation.emailAddress.toLowerCase()))
       .map((invitation) => {
         const email = invitation.emailAddress.toLowerCase();
         const pairing = pairingByEmail.get(email);
@@ -1340,11 +1386,13 @@ router.post("/worker/invitations", async (req, res): Promise<void> => {
       notify: true,
       publicMetadata: {
         role: "OPERADOR",
+        branchId: requestBranchIds.get(req) ?? 1,
         firstName: input.firstName.trim(),
         lastName: input.lastName.trim(),
       },
       redirectUrl: new URL("/ecoclean-worker/sign-up", workerPortalOrigin(req)).toString(),
     });
+    await setStaffBranch(email, requestBranchIds.get(req) ?? 1);
     const pairing = await createWorkerPairingLink(req, email, invitation.id, actor.userId);
     await addAudit(actor.userId, "TRABAJADOR_INVITADO", `Invitación OPERADOR creada para ${email}`);
     res.status(201).json({
@@ -1487,10 +1535,10 @@ router.get("/worker/orders", async (req, res): Promise<void> => {
   const rows = await db
     .select()
     .from(orders)
-    .where(or(
+    .where(and(eq(orders.branchId, requestBranchIds.get(req) ?? 1), or(
       inArray(orders.status, ["INGRESADO", "EN_SERVICIO"]),
       and(eq(orders.status, "LISTO"), gt(orders.serviceFinishedAt, recentFinishCutoff)),
-    ))
+    )))
     .orderBy(asc(orders.createdAt));
   res.json(rows.map(serializeWorkerOrder));
 });
@@ -1968,10 +2016,10 @@ router.get("/audit", async (req, res) => {
   res.json(rows.map(serializeAudit));
 });
 
-router.get("/settings/branch", async (_req, res): Promise<void> => {
-  const [branch] = await db.select().from(branchSettings).where(eq(branchSettings.id, 1)).limit(1);
+router.get("/settings/branch", async (req, res): Promise<void> => {
+  const branch = await currentBranch(req);
   res.set("Cache-Control", "no-store");
-  res.json(GetBranchSettingsResponse.parse(branch ?? { name: "Vitacura", address: "Av. Nueva Costanera 3900 · Santiago" }));
+  res.json(GetBranchSettingsResponse.parse(branch));
 });
 
 router.put("/settings/branch", async (req, res): Promise<void> => {
@@ -1982,9 +2030,12 @@ router.put("/settings/branch", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Indica un nombre válido para la sucursal" });
     return;
   }
+  if (parsed.data.id !== undefined && parsed.data.id !== requestBranchIds.get(req)) {
+    res.status(409).json({ error: "La sucursal de trabajo cambió. Reabre la edición para confirmar la ubicación." });
+    return;
+  }
   const data = { name: parsed.data.name.trim(), address: parsed.data.address.trim(), updatedAt: new Date() };
-  const [saved] = await db.insert(branchSettings).values({ id: 1, ...data })
-    .onConflictDoUpdate({ target: branchSettings.id, set: data }).returning();
+  const [saved] = await db.update(branches).set(data).where(eq(branches.id, requestBranchIds.get(req) ?? 1)).returning();
   await addAudit(actor.userId, "SUCURSAL_ACTUALIZADA", `Sucursal configurada: ${saved.name}`);
   res.json(GetBranchSettingsResponse.parse(saved));
 });
@@ -2068,7 +2119,11 @@ router.get("/users", async (req, res) => {
         createdAt: new Date(invitation.createdAt).toISOString(),
         invitationId: invitation.id,
       }));
-    res.json([...accounts, ...pending]);
+    const assignments = await db.select().from(staffBranchAssignments);
+    const branchByEmail = new Map(assignments.map(assignment => [assignment.email, assignment.branchId]));
+    res.json([...accounts, ...pending].map(account => ({
+      ...account, branchId: branchByEmail.get(account.email.toLowerCase()) ?? 1,
+    })));
   } catch {
     res.status(503).json({ error: "No se pudo cargar el equipo desde Clerk" });
   }
@@ -2085,10 +2140,12 @@ router.post("/users", async (req, res) => {
       notify: true,
       publicMetadata: {
         role: input.role,
+        branchId: requestBranchIds.get(req) ?? 1,
         firstName: input.firstName.trim(),
         lastName: input.lastName.trim(),
       },
     });
+    await setStaffBranch(input.email, requestBranchIds.get(req) ?? 1);
     await addAudit(
       admin.userId,
       "USUARIO_INVITADO",
@@ -2129,6 +2186,8 @@ router.delete("/users/:id", async (req, res) => {
     await db.update(workerPairingCodes).set({ usedAt: now })
       .where(and(eq(workerPairingCodes.email, email), isNull(workerPairingCodes.usedAt)));
     await clerkClient.users.deleteUser(userId);
+    actorCache.delete(userId);
+    await db.delete(staffBranchAssignments).where(eq(staffBranchAssignments.email, email));
     await addAudit(admin.userId, "USUARIO_ELIMINADO", `Acceso ${userId} eliminado por el administrador`, undefined, "WARNING");
     res.status(204).send();
   } catch {

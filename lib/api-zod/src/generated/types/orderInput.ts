@@ -9,6 +9,11 @@ import type { OrderInputDiscountType } from './orderInputDiscountType';
 import type { VehicleSize } from './vehicleSize';
 
 export interface OrderInput {
+  /**
+     * Expected operating branch to prevent submitting a stale form after reassignment
+     * @minimum 1
+     */
+  branchId?: number;
   /** @minLength 2 */
   plate: string;
   /** @minLength 1 */

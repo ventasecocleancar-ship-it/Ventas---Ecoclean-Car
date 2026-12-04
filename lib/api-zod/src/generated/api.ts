@@ -48,6 +48,8 @@ export const GetDashboardResponse = zod.object({
 }),
   "statusCounts": zod.record(zod.string(), zod.number().int()),
   "recentOrders": zod.array(zod.object({
+  "branchId": zod.number().int().optional(),
+  "branchName": zod.string().optional(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -188,6 +190,7 @@ export const ImportManagementWorkbookResponse = zod.object({
  * @summary Get current EcoClean role
  */
 export const GetCurrentUserResponse = zod.object({
+  "branchId": zod.number().int().optional(),
   "id": zod.string(),
   "displayName": zod.string(),
   "role": zod.enum(['ADMIN', 'SUPERVISOR', 'CAJERO', 'OPERADOR'])
@@ -689,6 +692,8 @@ export const getOrdersResponsePriceMin = 0;
 
 
 export const GetOrdersResponseItem = zod.object({
+  "branchId": zod.number().int().optional(),
+  "branchName": zod.string().optional(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -730,6 +735,7 @@ export const GetOrdersResponse = zod.array(GetOrdersResponseItem)
 /**
  * @summary Create a new vehicle order
  */
+
 export const createOrderBodyPlateMin = 2;
 
 
@@ -742,6 +748,7 @@ export const createOrderBodyDiscountValueMin = 0;
 
 
 export const CreateOrderBody = zod.object({
+  "branchId": zod.number().int().min(1).optional().describe('Expected operating branch to prevent submitting a stale form after reassignment'),
   "plate": zod.string().min(createOrderBodyPlateMin),
   "customer": zod.string().min(1),
   "phone": zod.string(),
@@ -768,6 +775,8 @@ export const createOrderResponsePriceMin = 0;
 
 
 export const CreateOrderResponse = zod.object({
+  "branchId": zod.number().int().optional(),
+  "branchName": zod.string().optional(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -827,6 +836,8 @@ export const getOrderByBarcodeResponsePriceMin = 0;
 
 
 export const GetOrderByBarcodeResponse = zod.object({
+  "branchId": zod.number().int().optional(),
+  "branchName": zod.string().optional(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -886,6 +897,8 @@ export const getOrderResponsePriceMin = 0;
 
 
 export const GetOrderResponse = zod.object({
+  "branchId": zod.number().int().optional(),
+  "branchName": zod.string().optional(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -957,6 +970,8 @@ export const updateOrderResponsePriceMin = 0;
 
 
 export const UpdateOrderResponse = zod.object({
+  "branchId": zod.number().int().optional(),
+  "branchName": zod.string().optional(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -1026,6 +1041,8 @@ export const sendOrderReceiptResponsePriceMin = 0;
 
 
 export const SendOrderReceiptResponse = zod.object({
+  "branchId": zod.number().int().optional(),
+  "branchName": zod.string().optional(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -1097,6 +1114,8 @@ export const sendBackupNotificationResponsePriceMin = 0;
 
 
 export const SendBackupNotificationResponse = zod.object({
+  "branchId": zod.number().int().optional(),
+  "branchName": zod.string().optional(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -1161,6 +1180,8 @@ export const updateOrderStatusResponsePriceMin = 0;
 
 
 export const UpdateOrderStatusResponse = zod.object({
+  "branchId": zod.number().int().optional(),
+  "branchName": zod.string().optional(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -1198,6 +1219,78 @@ export const UpdateOrderStatusResponse = zod.object({
 })
 
 
+export const GetBranchesResponseItem = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "active": zod.boolean()
+})
+export const GetBranchesResponse = zod.array(GetBranchesResponseItem)
+
+
+export const createBranchBodyNameMax = 100;
+
+export const createBranchBodyAddressMax = 250;
+
+
+
+export const CreateBranchBody = zod.object({
+  "name": zod.string().min(1).max(createBranchBodyNameMax),
+  "address": zod.string().max(createBranchBodyAddressMax)
+})
+
+export const CreateBranchResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "active": zod.boolean()
+})
+
+
+
+
+
+export const AssignStaffBranchBody = zod.object({
+  "email": zod.string().email(),
+  "branchId": zod.number().int().min(1)
+})
+
+
+
+
+export const AssignStaffBranchResponse = zod.object({
+  "email": zod.string().email(),
+  "branchId": zod.number().int().min(1)
+})
+
+
+
+
+
+export const UpdateBranchParams = zod.object({
+  "id": zod.coerce.number().int().min(1)
+})
+
+export const updateBranchBodyNameMax = 100;
+
+export const updateBranchBodyAddressMax = 250;
+
+
+
+export const UpdateBranchBody = zod.object({
+  "name": zod.string().min(1).max(updateBranchBodyNameMax).optional(),
+  "address": zod.string().max(updateBranchBodyAddressMax).optional(),
+  "active": zod.boolean().optional()
+})
+
+export const UpdateBranchResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "active": zod.boolean()
+})
+
+
 /**
  * @summary Get operating branch for software and tablet
  */
@@ -1208,6 +1301,7 @@ export const getBranchSettingsResponseAddressMax = 250;
 
 
 export const GetBranchSettingsResponse = zod.object({
+  "id": zod.number().int().optional(),
   "name": zod.string().min(1).max(getBranchSettingsResponseNameMax),
   "address": zod.string().max(getBranchSettingsResponseAddressMax)
 })
@@ -1223,6 +1317,7 @@ export const updateBranchSettingsBodyAddressMax = 250;
 
 
 export const UpdateBranchSettingsBody = zod.object({
+  "id": zod.number().int().optional(),
   "name": zod.string().min(1).max(updateBranchSettingsBodyNameMax),
   "address": zod.string().max(updateBranchSettingsBodyAddressMax)
 })
@@ -1234,6 +1329,7 @@ export const updateBranchSettingsResponseAddressMax = 250;
 
 
 export const UpdateBranchSettingsResponse = zod.object({
+  "id": zod.number().int().optional(),
   "name": zod.string().min(1).max(updateBranchSettingsResponseNameMax),
   "address": zod.string().max(updateBranchSettingsResponseAddressMax)
 })
@@ -1293,6 +1389,8 @@ export const recordPaymentResponsePriceMin = 0;
 
 
 export const RecordPaymentResponse = zod.object({
+  "branchId": zod.number().int().optional(),
+  "branchName": zod.string().optional(),
   "id": zod.number().int(),
   "number": zod.string(),
   "plate": zod.string(),
@@ -1348,6 +1446,7 @@ export const GetAuditEventsResponse = zod.array(GetAuditEventsResponseItem)
  * @summary List EcoClean users
  */
 export const GetUsersResponseItem = zod.object({
+  "branchId": zod.number().int().optional(),
   "id": zod.string(),
   "email": zod.string().email(),
   "firstName": zod.string(),
@@ -1375,6 +1474,7 @@ export const InviteUserBody = zod.object({
 })
 
 export const InviteUserResponse = zod.object({
+  "branchId": zod.number().int().optional(),
   "id": zod.string(),
   "email": zod.string().email(),
   "firstName": zod.string(),

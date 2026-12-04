@@ -9,6 +9,7 @@ import type { UserRole } from './userRole';
 import type { UserStatus } from './userStatus';
 
 export interface UserAccount {
+  branchId?: number;
   id: string;
   email: string;
   firstName: string;

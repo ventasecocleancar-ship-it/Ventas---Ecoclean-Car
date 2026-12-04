@@ -41,8 +41,24 @@ export const services = pgTable("ecoclean_services", {
   active: boolean("active").notNull().default(true),
 });
 
+export const branches = pgTable("ecoclean_branches", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  address: text("address").notNull().default(""),
+  active: boolean("active").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const staffBranchAssignments = pgTable("ecoclean_staff_branches", {
+  email: text("email").primaryKey(),
+  branchId: integer("branch_id").notNull().references(() => branches.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const orders = pgTable("ecoclean_orders", {
   id: serial("id").primaryKey(),
+  branchId: integer("branch_id").notNull().default(1),
+  branchName: text("branch_name").notNull().default(""),
   plate: text("plate").notNull(),
   customer: text("customer").notNull(),
   phone: text("phone").notNull().default(""),

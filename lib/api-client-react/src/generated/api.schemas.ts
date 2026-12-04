@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 export interface BranchSettings {
+  id?: number;
   /**
      * @minLength 1
      * @maxLength 100
@@ -13,6 +14,40 @@ export interface BranchSettings {
   name: string;
   /** @maxLength 250 */
   address: string;
+}
+
+export interface BranchInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /** @maxLength 250 */
+  address: string;
+}
+
+export interface BranchUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name?: string;
+  /** @maxLength 250 */
+  address?: string;
+  active?: boolean;
+}
+
+export interface Branch {
+  id: number;
+  name: string;
+  address: string;
+  active: boolean;
+}
+
+export interface BranchAssignment {
+  email: string;
+  /** @minimum 1 */
+  branchId: number;
 }
 
 export interface HealthStatus {
@@ -185,6 +220,8 @@ export const OrderPaymentMethod = {
 } as const;
 
 export interface Order {
+  branchId?: number;
+  branchName?: string;
   id: number;
   number: string;
   plate: string;
@@ -399,6 +436,7 @@ export const UserRole = {
 } as const;
 
 export interface CurrentUser {
+  branchId?: number;
   id: string;
   displayName: string;
   role: UserRole;
@@ -438,6 +476,11 @@ export const OrderInputDiscountType = {
 } as const;
 
 export interface OrderInput {
+  /**
+     * Expected operating branch to prevent submitting a stale form after reassignment
+     * @minimum 1
+     */
+  branchId?: number;
   /** @minLength 2 */
   plate: string;
   /** @minLength 1 */
@@ -534,6 +577,7 @@ export const UserStatus = {
 } as const;
 
 export interface UserAccount {
+  branchId?: number;
   id: string;
   email: string;
   firstName: string;
