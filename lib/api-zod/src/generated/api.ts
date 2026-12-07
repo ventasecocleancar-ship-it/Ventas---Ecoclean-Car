@@ -1773,6 +1773,62 @@ export const GetWorkforceResponse = zod.object({
 
 
 
+export const getWorkforceHistoryQueryFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getWorkforceHistoryQueryToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetWorkforceHistoryQueryParams = zod.object({
+  "branchId": zod.coerce.number().int().min(1).optional(),
+  "workerId": zod.coerce.string().optional(),
+  "from": zod.coerce.string().regex(getWorkforceHistoryQueryFromRegExp).optional(),
+  "to": zod.coerce.string().regex(getWorkforceHistoryQueryToRegExp).optional()
+})
+
+export const GetWorkforceHistoryResponse = zod.object({
+  "branchHistory": zod.array(zod.object({
+  "id": zod.number().int(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "workerName": zod.string(),
+  "userId": zod.string().nullish(),
+  "openedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "notes": zod.string(),
+  "summary": zod.object({
+  "completed": zod.number().int(),
+  "pending": zod.number().int(),
+  "active": zod.number().int(),
+  "serviceMinutes": zod.number().int(),
+  "orderNumbers": zod.array(zod.string()),
+  "pendingOrderNumbers": zod.array(zod.string())
+})
+})),
+  "workerShifts": zod.array(zod.object({
+  "id": zod.number().int(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
+  "workerName": zod.string(),
+  "userId": zod.string().nullish(),
+  "openedAt": zod.coerce.date(),
+  "closedAt": zod.coerce.date().nullable(),
+  "notes": zod.string(),
+  "summary": zod.object({
+  "completed": zod.number().int(),
+  "pending": zod.number().int(),
+  "active": zod.number().int(),
+  "serviceMinutes": zod.number().int(),
+  "orderNumbers": zod.array(zod.string()),
+  "pendingOrderNumbers": zod.array(zod.string())
+})
+})),
+  "workers": zod.array(zod.object({
+  "userId": zod.string(),
+  "workerName": zod.string()
+}))
+})
+
+
+
 
 export const openBranchShiftBodyNotesMax = 2000;
 

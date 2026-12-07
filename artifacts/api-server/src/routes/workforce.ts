@@ -1,9 +1,10 @@
 import { Router, type Request, type Response } from "express";
 import { getAuth } from "@clerk/express";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, branches, orders, workerShifts, branchShifts, type Order } from "@workspace/db";
 import {
   GetWorkforceQueryParams, GetWorkforceResponse, GetWorkerShiftResponse,
+  GetWorkforceHistoryQueryParams, GetWorkforceHistoryResponse,
   OpenBranchShiftBody, CloseBranchShiftBody, CloseWorkerShiftBody,
   AssignOrderWorkerBody, AssignOrderWorkerParams,
 } from "@workspace/api-zod";
@@ -65,6 +66,51 @@ export function workforceRoutes(
       };
     });
     res.set("Cache-Control", "no-store").json(GetWorkforceResponse.parse(result));
+  }));
+  router.get("/workforce/history", handler(async (req, res, actor) => {
+    const query = GetWorkforceHistoryQueryParams.safeParse(req.query);
+    const validDate = (value?: string) => !value || (
+      /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
+      new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value
+    );
+    if (!query.success || !validDate(query.data?.from) || !validDate(query.data?.to) ||
+      (query.data?.from && query.data?.to && query.data.from > query.data.to)) {
+      res.status(400).json({ error: "Revisa el rango de fechas y los filtros" }); return;
+    }
+
+    const branchId = query.data.branchId ?? (actor.role === "ADMIN" ? undefined : requestBranchIds.get(req) ?? 1);
+    if (query.data.branchId !== undefined) await branchFor(req, actor, query.data.branchId);
+    const branchFilters = branchId === undefined ? [] : [eq(branchShifts.branchId, branchId)];
+    const workerBranchFilters = branchId === undefined ? [] : [eq(workerShifts.branchId, branchId)];
+    const branchDateFilters = [
+      ...(query.data.from ? [sql`(${branchShifts.closedAt} AT TIME ZONE 'America/Santiago')::date >= ${query.data.from}::date`] : []),
+      ...(query.data.to ? [sql`(${branchShifts.closedAt} AT TIME ZONE 'America/Santiago')::date <= ${query.data.to}::date`] : []),
+    ];
+    const workerDateFilters = [
+      ...(query.data.from ? [sql`(${workerShifts.closedAt} AT TIME ZONE 'America/Santiago')::date >= ${query.data.from}::date`] : []),
+      ...(query.data.to ? [sql`(${workerShifts.closedAt} AT TIME ZONE 'America/Santiago')::date <= ${query.data.to}::date`] : []),
+    ];
+
+    const [branchRows, workerRows, workerOptions] = await Promise.all([
+      db.select().from(branchShifts).where(and(isNotNull(branchShifts.closedAt), ...branchFilters, ...branchDateFilters))
+        .orderBy(desc(branchShifts.closedAt)),
+      db.select().from(workerShifts).where(and(
+        isNotNull(workerShifts.closedAt), ...workerBranchFilters, ...workerDateFilters,
+        ...(query.data.workerId ? [eq(workerShifts.userId, query.data.workerId)] : []),
+      )).orderBy(desc(workerShifts.closedAt)),
+      db.select({ userId: workerShifts.userId, workerName: workerShifts.workerName }).from(workerShifts)
+        .where(and(isNotNull(workerShifts.closedAt), ...workerBranchFilters, ...workerDateFilters))
+        .orderBy(desc(workerShifts.closedAt)),
+    ]);
+    const workerMap = new Map<string, { userId: string; workerName: string }>();
+    for (const worker of workerOptions) if (!workerMap.has(worker.userId)) workerMap.set(worker.userId, worker);
+    const workers = [...workerMap.values()].sort((a, b) => a.workerName.localeCompare(b.workerName, "es"));
+    res.set("Cache-Control", "no-store").json(GetWorkforceHistoryResponse.parse({
+      branchHistory: branchRows.map(shift => serializeShift(shift, [])),
+      workerShifts: workerRows.map(shift => serializeShift(shift, [])),
+      workers,
+    }));
   }));
   router.post("/workforce/branch/open", handler(async (req, res, actor) => {
     const parsed = OpenBranchShiftBody.safeParse(req.body);

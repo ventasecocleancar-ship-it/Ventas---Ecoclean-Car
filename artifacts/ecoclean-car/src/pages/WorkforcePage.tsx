@@ -4,8 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeft, Clock3, DoorClosed, DoorOpen, History, RefreshCw, UsersRound } from 'lucide-react';
 import {
   type OperationalShift, UserRole,
-  getGetBranchesQueryKey, getGetWorkforceQueryKey,
-  useCloseBranchShift, useGetBranches, useGetBranchSettings, useGetCurrentUser, useGetWorkforce, useOpenBranchShift,
+  getGetBranchesQueryKey, getGetWorkforceHistoryQueryKey, getGetWorkforceQueryKey,
+  useCloseBranchShift, useGetBranches, useGetBranchSettings, useGetCurrentUser, useGetWorkforce, useGetWorkforceHistory, useOpenBranchShift,
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -64,10 +64,28 @@ export function WorkforcePage() {
   const branchesQ = useGetBranches({ query: { queryKey: getGetBranchesQueryKey(), enabled: isAdmin } });
   const activeBranches = useMemo(() => (branchesQ.data ?? []).filter((b) => b.active), [branchesQ.data]);
   const [picked, setPicked] = useState<number | null>(null);
+  const [historyBranch, setHistoryBranch] = useState<number | null>(null);
+  const [historyWorker, setHistoryWorker] = useState('');
+  const [historyFrom, setHistoryFrom] = useState('');
+  const [historyTo, setHistoryTo] = useState('');
   const ownBranch = settings.data?.id ?? me.data?.branchId;
   const branchId = (isAdmin ? picked ?? ownBranch ?? activeBranches[0]?.id : ownBranch) ?? 0;
   const params = { branchId };
   const wf = useGetWorkforce(params, { query: { queryKey: getGetWorkforceQueryKey(params), refetchInterval: 5000, enabled: branchId > 0 } });
+  const historyParams = {
+    ...(isAdmin && historyBranch ? { branchId: historyBranch } : {}),
+    ...(historyWorker ? { workerId: historyWorker } : {}),
+    ...(historyFrom ? { from: historyFrom } : {}),
+    ...(historyTo ? { to: historyTo } : {}),
+  };
+  const historyRangeValid = !historyFrom || !historyTo || historyFrom <= historyTo;
+  const history = useGetWorkforceHistory(historyParams, {
+    query: {
+      queryKey: getGetWorkforceHistoryQueryKey(historyParams),
+      enabled: !!me.data && historyRangeValid &&
+        (me.data.role === UserRole.ADMIN || me.data.role === UserRole.SUPERVISOR),
+    },
+  });
   const openM = useOpenBranchShift();
   const closeM = useCloseBranchShift();
   const [notes, setNotes] = useState('');
@@ -80,7 +98,10 @@ export function WorkforcePage() {
   const pendingTotal = current?.summary.pending ?? 0;
   const openWorkers = data?.openWorkerCount ?? 0;
   const closeBlock = !current ? '' : activeTotal > 0 ? `Hay ${activeTotal} servicio(s) en curso. Deben finalizarse antes de cerrar.` : openWorkers > 0 ? `Hay ${openWorkers} turno(s) individual(es) abiertos. Cada trabajador debe cerrar el suyo.` : pendingTotal > 0 && !notes.trim() ? `Quedan ${pendingTotal} orden(es) pendientes: escribe una observación para cerrar.` : '';
-  const refresh = () => qc.invalidateQueries({ queryKey: getGetWorkforceQueryKey(params) });
+  const refresh = () => Promise.all([
+    qc.invalidateQueries({ queryKey: getGetWorkforceQueryKey(params) }),
+    qc.invalidateQueries({ queryKey: getGetWorkforceHistoryQueryKey() }),
+  ]);
 
   if (me.data && me.data.role !== UserRole.ADMIN && me.data.role !== UserRole.SUPERVISOR) {
     return <main className="p-6"><div role="alert" className="rounded-2xl border border-[#e8c7bc] bg-[#fff1eb] p-5 text-sm font-semibold text-[#a64a30]">Solo supervisores y el dueño gestionan turnos operativos.</div></main>;
@@ -110,7 +131,7 @@ export function WorkforcePage() {
         {isAdmin && <select aria-label="Sucursal" data-testid="select-workforce-branch" value={branchId || ''} onChange={(e) => { setPicked(Number(e.target.value)); setNotes(''); setError(''); }} className="h-11 min-w-[200px] rounded-xl border border-input bg-card px-3 text-sm font-semibold">
           {activeBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>}
-        <Button variant="outline" data-testid="button-refresh-workforce" className="h-11 rounded-xl" onClick={() => void refresh()}><RefreshCw size={15} className={wf.isFetching ? 'animate-spin' : ''} /> Actualizar</Button>
+        <Button variant="outline" data-testid="button-refresh-workforce" className="h-11 rounded-xl" onClick={() => void refresh()}><RefreshCw size={15} className={wf.isFetching || history.isFetching ? 'animate-spin' : ''} /> Actualizar</Button>
       </div>
     </header>
 
@@ -144,19 +165,57 @@ export function WorkforcePage() {
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section data-testid="section-worker-shifts">
-          <h2 className="display-font mb-3 flex items-center gap-2 text-lg font-bold text-[#1f5143]"><UsersRound size={17} /> Turnos individuales</h2>
-          {data.workerShifts.length === 0 ? <p className="rounded-2xl border border-dashed border-[#c6d6cb] p-6 text-center text-sm text-[#668279]">Ningún trabajador ha abierto turno en este periodo. Gestiona el equipo en <Link href="/workers" className="font-bold text-[#1e6b58] underline">Trabajadores</Link>.</p>
-            : <ul className="space-y-3">{data.workerShifts.map((s) => <ShiftCard key={s.id} shift={s} label={s.workerName} />)}</ul>}
+      <section data-testid="section-worker-shifts">
+        <h2 className="display-font mb-3 flex items-center gap-2 text-lg font-bold text-[#1f5143]"><UsersRound size={17} /> Turnos individuales abiertos</h2>
+        {data.workerShifts.filter((s) => !s.closedAt).length === 0 ? <p className="rounded-2xl border border-dashed border-[#c6d6cb] p-6 text-center text-sm text-[#668279]">No hay turnos individuales abiertos.</p>
+          : <ul className="space-y-3">{data.workerShifts.filter((s) => !s.closedAt).map((s) => <ShiftCard key={s.id} shift={s} label={s.workerName} />)}</ul>}
+      </section>
+        <section className="rounded-2xl border border-[#e0ddd2] bg-card p-4">
+          <h2 className="display-font mb-1 flex items-center gap-2 text-lg font-bold text-[#1f5143]"><History size={17} /> Historial de turnos</h2>
+          <p className="mb-4 flex items-center gap-1 text-xs text-[#71877e]"><Clock3 size={12} /> Consulta de cierres guardados; este historial no permite editarlos.</p>
+          <div data-testid="filters-workforce-history" className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="history-branch">Sucursal</Label>
+              {isAdmin
+                ? <select id="history-branch" data-testid="select-history-branch" value={historyBranch ?? ''} onChange={(e) => { setHistoryBranch(e.target.value ? Number(e.target.value) : null); setHistoryWorker(''); }} className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm">
+                  <option value="">Todas las sucursales</option>
+                  {(branchesQ.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}{b.active ? '' : ' · inactiva'}</option>)}
+                </select>
+                : <div className="flex h-10 items-center rounded-xl border border-input bg-[#f6f3ea] px-3 text-sm font-semibold text-[#668279]">{data.branchName}</div>}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="history-worker">Trabajador</Label>
+              <select id="history-worker" data-testid="select-history-worker" value={historyWorker} onChange={(e) => setHistoryWorker(e.target.value)} className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm">
+                <option value="">Todos los trabajadores</option>
+                {(history.data?.workers ?? []).map((worker) => <option key={worker.userId} value={worker.userId}>{worker.workerName}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="history-from">Cierre desde</Label>
+              <input id="history-from" data-testid="input-history-from" type="date" value={historyFrom} onChange={(e) => setHistoryFrom(e.target.value)} className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="history-to">Cierre hasta</Label>
+              <input id="history-to" data-testid="input-history-to" type="date" value={historyTo} onChange={(e) => setHistoryTo(e.target.value)} className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm" />
+            </div>
+          </div>
+          {!historyRangeValid && <p role="alert" data-testid="text-history-date-error" className="mb-4 rounded-lg bg-[#fff0c9] px-3 py-2 text-sm font-semibold text-[#906d19]">La fecha inicial debe ser anterior o igual a la fecha final.</p>}
+          {history.isError && <p role="alert" data-testid="text-workforce-history-error" className="mb-4 rounded-lg bg-[#fff1eb] px-3 py-2 text-sm font-semibold text-[#a64a30]">{errorMessage(history.error, 'No pudimos cargar el historial.')}</p>}
+          {history.isLoading ? <Skeleton className="h-40 rounded-xl" /> : history.data && <>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <section data-testid="section-worker-history">
+                <h3 className="mb-3 font-bold text-[#1f5143]">Turnos individuales cerrados ({history.data.workerShifts.length})</h3>
+                {history.data.workerShifts.length === 0 ? <p className="rounded-xl border border-dashed border-[#c6d6cb] p-5 text-center text-sm text-[#668279]">No hay cierres individuales que coincidan con estos filtros.</p>
+                  : <ul className="max-h-[34rem] space-y-3 overflow-y-auto pr-1">{history.data.workerShifts.map((s) => <ShiftCard key={`worker-${s.id}`} shift={s} label={`${s.workerName} · ${s.branchName}`} />)}</ul>}
+              </section>
+              <section data-testid="section-branch-history">
+                <h3 className="mb-3 font-bold text-[#1f5143]">Turnos de sucursal cerrados ({history.data.branchHistory.length})</h3>
+                {history.data.branchHistory.length === 0 ? <p className="rounded-xl border border-dashed border-[#c6d6cb] p-5 text-center text-sm text-[#668279]">No hay cierres de sucursal que coincidan con estos filtros.</p>
+                  : <ul className="max-h-[34rem] space-y-3 overflow-y-auto pr-1">{history.data.branchHistory.map((s) => <ShiftCard key={`branch-${s.id}`} shift={s} label={`Turno de sucursal · ${s.branchName}`} />)}</ul>}
+              </section>
+            </div>
+          </>}
         </section>
-        <section data-testid="section-branch-history">
-          <h2 className="display-font mb-1 flex items-center gap-2 text-lg font-bold text-[#1f5143]"><History size={17} /> Historial de sucursal</h2>
-          <p className="mb-3 flex items-center gap-1 text-xs text-[#71877e]"><Clock3 size={12} /> Registro inmutable: los turnos cerrados no se editan.</p>
-          {data.branchHistory.length === 0 ? <p className="rounded-2xl border border-dashed border-[#c6d6cb] p-6 text-center text-sm text-[#668279]">Aún no hay turnos cerrados.</p>
-            : <ul className="space-y-3">{data.branchHistory.map((s) => <ShiftCard key={s.id} shift={s} label="Turno de sucursal" />)}</ul>}
-        </section>
-      </div>
     </>}
 
     <AlertDialog open={!!confirm} onOpenChange={(o) => { if (!o) setConfirm(null); }}>

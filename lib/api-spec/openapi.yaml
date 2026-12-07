@@ -837,6 +837,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/WorkforceOverview" }
+  /workforce/history:
+    get:
+      operationId: getWorkforceHistory
+      tags: [Workforce]
+      parameters:
+        - name: branchId
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: workerId
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        - name: to
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+      responses:
+        "200":
+          description: Historial inmutable de turnos individuales y de sucursal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkforceHistory" }
   /workforce/branch/open:
     post:
       operationId: openBranchShift
@@ -971,6 +994,19 @@ components:
         branchHistory: { type: array, items: { $ref: "#/components/schemas/OperationalShift" } }
         workerShifts: { type: array, items: { $ref: "#/components/schemas/OperationalShift" } }
         openWorkerCount: { type: integer }
+    WorkforceHistoryWorker:
+      type: object
+      required: [userId, workerName]
+      properties:
+        userId: { type: string }
+        workerName: { type: string }
+    WorkforceHistory:
+      type: object
+      required: [branchHistory, workerShifts, workers]
+      properties:
+        branchHistory: { type: array, items: { $ref: "#/components/schemas/OperationalShift" } }
+        workerShifts: { type: array, items: { $ref: "#/components/schemas/OperationalShift" } }
+        workers: { type: array, items: { $ref: "#/components/schemas/WorkforceHistoryWorker" } }
     WorkerShiftOverview:
       type: object
       required: [currentShift, history, branchOpen]

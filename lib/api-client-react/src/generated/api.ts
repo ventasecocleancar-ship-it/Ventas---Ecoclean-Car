@@ -33,6 +33,7 @@ import type {
   Dashboard,
   GetManagementReportParams,
   GetOrdersParams,
+  GetWorkforceHistoryParams,
   GetWorkforceParams,
   HealthStatus,
   ImportManagementWorkbook200,
@@ -67,6 +68,7 @@ import type {
   WorkerShiftOverview,
   WorkerStartInput,
   WorkerTeamMember,
+  WorkforceHistory,
   WorkforceOverview
 } from './api.schemas';
 
@@ -3811,6 +3813,84 @@ export function useGetWorkforce<TData = Awaited<ReturnType<typeof getWorkforce>>
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetWorkforceQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetWorkforceHistoryUrl = (params?: GetWorkforceHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/workforce/history?${stringifiedParams}` : `/api/workforce/history`
+}
+
+export const getWorkforceHistory = async (params?: GetWorkforceHistoryParams, options?: Parameters<typeof customFetch>[1]): Promise<WorkforceHistory> => {
+
+  return customFetch<WorkforceHistory>(getGetWorkforceHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWorkforceHistoryQueryKey = (params?: GetWorkforceHistoryParams,) => {
+    return [
+    `/api/workforce/history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetWorkforceHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getWorkforceHistory>>, TError = ErrorType<unknown>>(params?: GetWorkforceHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkforceHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWorkforceHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWorkforceHistory>>> = ({ signal }) => getWorkforceHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWorkforceHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWorkforceHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getWorkforceHistory>>>
+export type GetWorkforceHistoryQueryError = ErrorType<unknown>
+
+
+
+export function useGetWorkforceHistory<TData = Awaited<ReturnType<typeof getWorkforceHistory>>, TError = ErrorType<unknown>>(
+ params?: GetWorkforceHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWorkforceHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWorkforceHistoryQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

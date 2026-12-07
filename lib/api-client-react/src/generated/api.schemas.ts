@@ -37,6 +37,17 @@ export interface WorkforceOverview {
   openWorkerCount: number;
 }
 
+export interface WorkforceHistoryWorker {
+  userId: string;
+  workerName: string;
+}
+
+export interface WorkforceHistory {
+  branchHistory: OperationalShift[];
+  workerShifts: OperationalShift[];
+  workers: WorkforceHistoryWorker[];
+}
+
 export interface WorkerShiftOverview {
   currentShift: OperationalShift | null;
   history: OperationalShift[];
@@ -949,5 +960,21 @@ export type GetWorkforceParams = {
  * @minimum 1
  */
 branchId?: number;
+};
+
+export type GetWorkforceHistoryParams = {
+/**
+ * @minimum 1
+ */
+branchId?: number;
+workerId?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+from?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+to?: string;
 };
 
