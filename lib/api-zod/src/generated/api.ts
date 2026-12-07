@@ -124,6 +124,7 @@ export const GetManagementReportResponse = zod.object({
   "orders": zod.number().int(),
   "averageTicket": zod.number().int(),
   "breakEvenNet": zod.number().int(),
+  "breakEvenGross": zod.number().int(),
   "breakEvenProgress": zod.number(),
   "bonusFloorGross": zod.number().int(),
   "bonusFloorProgress": zod.number(),

@@ -712,6 +712,7 @@ export type ManagementReportMetrics = {
   orders: number;
   averageTicket: number;
   breakEvenNet: number;
+  breakEvenGross: number;
   breakEvenProgress: number;
   bonusFloorGross: number;
   bonusFloorProgress: number;

@@ -1377,7 +1377,7 @@ components:
         branchName: { type: string }
         metrics:
           type: object
-          required: [gross, net, vat, discounts, listSales, orders, averageTicket, breakEvenNet, breakEvenProgress, bonusFloorGross, bonusFloorProgress, baseTargetGross, highTargetGross, bonusEach, supervisorBonusEach, estimatedOrders, averageMinutes, onTimeOrders]
+          required: [gross, net, vat, discounts, listSales, orders, averageTicket, breakEvenNet, breakEvenGross, breakEvenProgress, bonusFloorGross, bonusFloorProgress, baseTargetGross, highTargetGross, bonusEach, supervisorBonusEach, estimatedOrders, averageMinutes, onTimeOrders]
           properties:
             gross: { type: integer }
             net: { type: integer }
@@ -1387,6 +1387,7 @@ components:
             orders: { type: integer }
             averageTicket: { type: integer }
             breakEvenNet: { type: integer }
+            breakEvenGross: { type: integer }
             breakEvenProgress: { type: number }
             bonusFloorGross: { type: integer }
             bonusFloorProgress: { type: number }

@@ -36,7 +36,17 @@ import {
 } from "../lib/order-receipt";
 import { calculateOrderDiscount, recalculateOrderDiscount } from "../lib/order-pricing";
 import { acceptedInvitationRole } from "../lib/invitation-role";
-import { calculateMonthlySalesBonus, calculateVariableRentRate, SALES_BONUS_GROSS_FLOOR } from "../lib/financial-math";
+import {
+  BASELINE_OPERATOR_COUNT,
+  BASELINE_SUPERVISOR_COUNT,
+  DEFAULT_OPERATOR_LIQUID_BASE,
+  DEFAULT_SUPERVISOR_LIQUID_BASE,
+  calculateBreakEvenNet,
+  calculateMonthlySalesBonus,
+  calculateVariableRentRate,
+  grossBreakEvenIncludingIva,
+  SALES_BONUS_GROSS_FLOOR,
+} from "../lib/financial-math";
 import { ensureBranches, staffBranchId, setStaffBranch, currentBranch, requestBranchIds } from "../lib/branch-access";
 import { branchRoutes } from "./branches";
 import { branchResource } from "../lib/branch-policy";
@@ -886,9 +896,9 @@ const defaultManagementParameters = {
   workerBonusRate: 0.14,
   supervisorBonusRate: 0.14,
   employerFactor: 1.28,
-  worker1Salary: 553_000,
-  worker2Salary: 553_000,
-  supervisorSalary: 650_000,
+  worker1Salary: DEFAULT_OPERATOR_LIQUID_BASE,
+  worker2Salary: DEFAULT_OPERATOR_LIQUID_BASE,
+  supervisorSalary: DEFAULT_SUPERVISOR_LIQUID_BASE,
   noComplaintsBonus: 15_000,
   attendanceBonus: 15_000,
   rentUfAmount: 28.56,
@@ -934,6 +944,10 @@ router.get("/reports/management", async (req, res): Promise<void> => {
     ...(settings?.parameters ?? {}),
     // The approved sales bonus floor supersedes the older value in uploaded workbooks.
     bonusFloorGross: SALES_BONUS_GROSS_FLOOR,
+    // Confirmed liquid base salaries supersede stale workbook parameters.
+    worker1Salary: DEFAULT_OPERATOR_LIQUID_BASE,
+    worker2Salary: DEFAULT_OPERATOR_LIQUID_BASE,
+    supervisorSalary: DEFAULT_SUPERVISOR_LIQUID_BASE,
   };
   const allOrders = await db.select().from(orders)
     .where(eq(orders.branchId, branchId))
@@ -1034,17 +1048,30 @@ router.get("/reports/management", async (req, res): Promise<void> => {
     sum + person.salesBonus + person.attendanceBonus + person.noComplaintsBonus, 0);
   const payrollCompanyCost = staff.reduce((sum, person) => sum + person.companyCost, 0);
   const otherFixedCosts = managementCost + commonExpenses + suppliesCost + electricityCost;
-  const fixedPayrollCost = staff.reduce((sum, person) => sum + Math.round(person.baseSalary * parameters.employerFactor), 0);
-  const fixedQualityBonusCost = staff.length *
+  const operatorCount = staff.filter((person) => person.role === "OPERADOR").length;
+  const supervisorCount = staff.filter((person) => person.role === "SUPERVISOR").length;
+  const missingOperators = Math.max(0, BASELINE_OPERATOR_COUNT - operatorCount);
+  const missingSupervisors = Math.max(0, BASELINE_SUPERVISOR_COUNT - supervisorCount);
+  const defaultOperatorSalaries = [parameters.worker1Salary, parameters.worker2Salary];
+  const missingOperatorSalary = defaultOperatorSalaries
+    .slice(operatorCount, operatorCount + missingOperators)
+    .reduce((sum, salary) => sum + salary, 0);
+  const expectedBasePayrollLiquid = staff.reduce((sum, person) => sum + person.baseSalary, 0) +
+    missingOperatorSalary + missingSupervisors * parameters.supervisorSalary;
+  const fixedPayrollCost = Math.round(expectedBasePayrollLiquid * parameters.employerFactor);
+  const breakEvenHeadcount = staff.length + missingOperators + missingSupervisors;
+  const fixedQualityBonusCost = breakEvenHeadcount *
     (parameters.attendanceBonus + parameters.noComplaintsBonus) * parameters.employerFactor;
   const breakEvenBase = fixedPayrollCost + fixedQualityBonusCost + rentBase + otherFixedCosts;
-  const breakEvenNoVariableRent = breakEvenBase;
-  const breakEvenWithFivePercentRent = Math.round(breakEvenBase / (1 - parameters.rentRateTier2));
-  const breakEvenNet = !rentEnabled || breakEvenNoVariableRent < parameters.rentTier1Net
-    ? breakEvenNoVariableRent
-    : breakEvenWithFivePercentRent <= parameters.rentTier2Net
-      ? breakEvenWithFivePercentRent
-      : Math.round(breakEvenBase / (1 - parameters.rentRateTier3));
+  const breakEvenNet = calculateBreakEvenNet(
+    breakEvenBase,
+    rentEnabled,
+    parameters.rentTier1Net,
+    parameters.rentTier2Net,
+    parameters.rentRateTier2,
+    parameters.rentRateTier3,
+  );
+  const breakEvenGross = grossBreakEvenIncludingIva(breakEvenNet, parameters.ivaRate);
   const rows = monthly.map((order) => ({
     date: order.createdAt.toISOString(),
     order: orderBarcode(order.id),
@@ -1074,6 +1101,7 @@ router.get("/reports/management", async (req, res): Promise<void> => {
       orders: paid.length,
       averageTicket: paid.length ? Math.round(gross / paid.length) : 0,
       breakEvenNet,
+      breakEvenGross,
       breakEvenProgress: breakEvenNet ? net / breakEvenNet : 0,
       bonusFloorGross: parameters.bonusFloorGross,
       bonusFloorProgress: parameters.bonusFloorGross ? gross / parameters.bonusFloorGross : 0,
@@ -1237,6 +1265,9 @@ router.put("/reports/import", async (req, res) => {
   }
   // The owner confirmed that $8,000,000 gross supersedes the workbook's old $7,500,000 floor.
   parameters.bonusFloorGross = 8_000_000;
+  parameters.worker1Salary = DEFAULT_OPERATOR_LIQUID_BASE;
+  parameters.worker2Salary = DEFAULT_OPERATOR_LIQUID_BASE;
+  parameters.supervisorSalary = DEFAULT_SUPERVISOR_LIQUID_BASE;
   const salesToImport = Array.isArray(body.sales) ? body.sales as Array<Record<string, unknown>> : [];
   if (salesToImport.length > 1_000) {
     res.status(400).json({ error: "El archivo supera el límite de 1.000 ventas por importación" });

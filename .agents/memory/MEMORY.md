@@ -7,3 +7,5 @@
 - [Worker invitation access](ecoclean-invitation-access.md) — verify the accepted invitation and actual account role; a signed-in worker may have a missing role, not the wrong session.
 - [Sales bonus threshold](ecoclean-sales-bonus.md) — the first sales bonus activates at CLP $8,000,000 gross monthly sales, replacing the workbook's outdated $7,500,000 floor.
 - [EcoClean base salaries](ecoclean-base-salaries.md) — operators 1 and 2 have CLP $553,000 liquid base; the supervisor has $650,000, with bonuses added separately.
+- [EcoClean break-even](ecoclean-break-even.md) — the current baseline is about CLP $7,814,000 gross including VAT, based on three staff, rent, and monthly overhead.
+- [EcoClean rent tiers](ecoclean-rent-tiers.md) — apply the variable rent rate to all monthly net service sales: 0% below $6M, 5% through $8M, then 8%.

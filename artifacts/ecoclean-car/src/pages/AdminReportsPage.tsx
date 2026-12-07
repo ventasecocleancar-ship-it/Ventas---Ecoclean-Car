@@ -20,6 +20,8 @@ const money = (amount: number) => new Intl.NumberFormat("es-CL", { style: "curre
 const shortMoney = (amount: number) => amount >= 1_000_000
   ? `$${(amount / 1_000_000).toLocaleString("es-CL", { maximumFractionDigits: 1 })}M`
   : money(amount);
+const grossBreakEvenIncludingVat = (netAmount: number, ivaRate: number) =>
+  Math.ceil((netAmount * (1 + ivaRate)) / 1_000) * 1_000;
 const monthNow = () => new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Santiago", year: "numeric", month: "2-digit",
 }).format(new Date());
@@ -59,9 +61,9 @@ function parseWorkbook(file: File): Promise<ImportPreview> {
     const cell = (address: string) => Number(sheet[address]?.v);
     const vat = cell("H5") || defaults.ivaRate;
     const employerFactor = cell("H18") || defaults.employerFactor;
-    const worker1Salary = cell("H20") || defaults.worker1Salary;
-    const worker2Salary = cell("H21") || defaults.worker2Salary;
-    const supervisorSalary = cell("H22") || defaults.supervisorSalary;
+    const worker1Salary = defaults.worker1Salary;
+    const worker2Salary = defaults.worker2Salary;
+    const supervisorSalary = defaults.supervisorSalary;
     const managementCost = (cell("C32") || 1_500_000) * (cell("D32") || 1.25);
     const commonExpenses = cell("E34") || 200_000;
     const suppliesCost = cell("E35") || 500_000;
@@ -197,6 +199,7 @@ export function AdminReportsPage() {
     : 0;
   const salesTargetChart = metrics ? [
     { label: "Venta actual", amount: metrics.gross },
+    { label: "Equilibrio con IVA", amount: metrics.breakEvenGross },
     { label: "Meta previa", amount: salesGoal },
     { label: "Meta base", amount: metrics.baseTargetGross },
     { label: "Meta alta", amount: metrics.highTargetGross },
@@ -279,7 +282,9 @@ export function AdminReportsPage() {
     const summary = [
       ["Mes", data.month], ["Ventas brutas", metrics?.gross ?? 0], ["Ventas netas", metrics?.net ?? 0],
       ["IVA", metrics?.vat ?? 0], ["Descuentos", metrics?.discounts ?? 0], ["Autos pagados", metrics?.orders ?? 0],
-      ["Ticket promedio", metrics?.averageTicket ?? 0], ["Punto de equilibrio neto", metrics?.breakEvenNet ?? 0],
+      ["Ticket promedio", metrics?.averageTicket ?? 0],
+      ["Punto de equilibrio neto", metrics?.breakEvenNet ?? 0],
+      ["Punto de equilibrio con IVA incluido", metrics?.breakEvenGross ?? 0],
       ["Meta previa al primer bono", metrics ? Math.max(0, metrics.bonusFloorGross - 1) : 7_999_999],
       ["Falta para meta previa", metrics ? Math.max(0, metrics.bonusFloorGross - 1 - metrics.gross) : 7_999_999],
       ["Falta para activar bono", metrics ? Math.max(0, metrics.bonusFloorGross - metrics.gross) : 8_000_000],
@@ -332,7 +337,7 @@ export function AdminReportsPage() {
       </div>
       <div className="mt-5 grid gap-5 xl:grid-cols-[1fr_1fr]">
         <Card className="border-[#dfe2d8] bg-[#faf8f0]">
-          <CardHeader><CardTitle className="display-font text-lg text-[#173a32]">Arriendo y resultado de {data.branchName}</CardTitle><p className="text-xs text-[#789087]">El tramo variable usa la venta neta del mes: 0% hasta $6.000.000, 5% hasta $8.000.000 y 8% sobre ese monto.</p></CardHeader>
+          <CardHeader><CardTitle className="display-font text-lg text-[#173a32]">Arriendo y resultado de {data.branchName}</CardTitle><p className="text-xs text-[#789087]">El arriendo variable se calcula sobre toda la facturación neta mensual, según el tramo de ventas de esta sucursal.</p></CardHeader>
           <CardContent className="space-y-4">
             <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#e1e5dc] bg-white p-3 text-sm font-semibold text-[#355d50]"><input type="checkbox" checked={rentEnabled} onChange={event => setRentEnabled(event.target.checked)} className="h-4 w-4 accent-[#1e6b58]" />Este contrato de arriendo corresponde a esta sucursal</label>
             <label className="block text-xs font-semibold text-[#668279]">Valor de la UF para este mes (CLP)<input type="number" min="1" step="1" value={ufValueClp} onChange={event => setUfValueClp(Math.max(1, Number(event.target.value) || 1))} className="mt-1 h-10 w-full rounded-lg border border-[#ccd9d1] bg-white px-3 text-sm text-[#285c4d]" /></label>
@@ -346,10 +351,23 @@ export function AdminReportsPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl bg-white p-3"><p className="text-[11px] text-[#789087]">Arriendo fijo · 28,56 UF</p><strong className="mt-1 block text-lg text-[#173a32]">{money(data.finance.rentBase)}</strong></div>
-              <div className="rounded-xl bg-white p-3"><p className="text-[11px] text-[#789087]">Arriendo variable · {Math.round(data.finance.rentVariableRate * 100)}%</p><strong className="mt-1 block text-lg text-[#173a32]">{money(data.finance.rentVariable)}</strong></div>
+              <div className="rounded-xl bg-white p-3"><p className="text-[11px] text-[#789087]">Arriendo variable · tramo actual {Math.round(data.finance.rentVariableRate * 100)}%</p><strong className="mt-1 block text-lg text-[#173a32]">{money(data.finance.rentVariable)}</strong></div>
               <div className="rounded-xl bg-[#e4efe9] p-3"><p className="text-[11px] text-[#668279]">Costo empresa en sueldos y bonos</p><strong className="mt-1 block text-lg text-[#173a32]">{money(data.finance.payrollCompanyCost)}</strong></div>
               <div className="rounded-xl bg-[#173a32] p-3 text-white"><p className="text-[11px] text-[#b6d0c5]">Resultado operacional estimado</p><strong className="mt-1 block text-lg">{money(data.finance.estimatedOperatingResult)}</strong></div>
               <div className="rounded-xl bg-white p-3"><p className="text-[11px] text-[#789087]">Insumos variables sobre excedente</p><strong className="mt-1 block text-lg text-[#173a32]">{money(data.finance.variableSuppliesCost)}</strong></div>
+            </div>
+            <div className="rounded-xl border border-[#dfe2d8] bg-white p-3">
+              <p className="text-xs font-bold text-[#355d50]">Porcentaje extra de arriendo según ventas netas del mes</p>
+              <div className="mt-2 grid gap-2 text-[11px] sm:grid-cols-3">
+                <p className="rounded-lg bg-[#f4f6f0] p-2 text-[#668279]">Hasta {money(5_999_999)} <strong className="block text-sm text-[#173a32]">0%</strong></p>
+                <p className="rounded-lg bg-[#f4f6f0] p-2 text-[#668279]">De {money(6_000_000)} a {money(8_000_000)} <strong className="block text-sm text-[#173a32]">5%</strong></p>
+                <p className="rounded-lg bg-[#f4f6f0] p-2 text-[#668279]">Sobre {money(8_000_000)} <strong className="block text-sm text-[#173a32]">8%</strong></p>
+              </div>
+              <p className="mt-2 text-[11px] leading-5 text-[#789087]">
+                {data.finance.rentEnabled
+                  ? `Aplicado este mes: ${money(metrics.net)} netos × ${Math.round(data.finance.rentVariableRate * 100)}% = ${money(data.finance.rentVariable)} de arriendo variable.`
+                  : "El cálculo no está aplicado porque el contrato de arriendo está desactivado para esta sucursal."}
+              </p>
             </div>
             {!rentEnabled && <p className="text-[11px] text-[#906d19]">El arriendo no está incluido en el resultado. Actívalo solo si este contrato corresponde a esta sucursal.</p>}
             <p className="text-[11px] text-[#8aa097]">El resultado resta arriendo, costo empresa de remuneraciones y costos fijos generales cargados desde el Excel. Es un control estimado, no una liquidación laboral oficial.</p>
@@ -391,9 +409,9 @@ export function AdminReportsPage() {
         </Card>
       </div>
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.3fr_.7fr]">
-        <Card className="border-[#dfe2d8] bg-[#faf8f0]"><CardHeader><CardTitle className="display-font flex items-center gap-2 text-lg text-[#173a32]"><BarChart3 size={19} /> Resumen y bonos</CardTitle><p className="text-xs text-[#789087]">Venta bruta real frente a la meta previa al primer bono y las metas comerciales, como en el resumen del Excel.</p></CardHeader><CardContent>
+        <Card className="border-[#dfe2d8] bg-[#faf8f0]"><CardHeader><CardTitle className="display-font flex items-center gap-2 text-lg text-[#173a32]"><BarChart3 size={19} /> Resumen y bonos</CardTitle><p className="text-xs text-[#789087]">Venta bruta real frente al punto de equilibrio con IVA, la meta previa al primer bono y las metas comerciales del Excel.</p></CardHeader><CardContent>
           <div className="grid gap-4 lg:grid-cols-[1.35fr_.65fr]">
-            <div className="h-[280px] min-w-0" role="img" aria-label={`Gráfico de ventas del mes: venta actual ${money(metrics.gross)}, meta previa ${money(salesGoal)}, meta base ${money(metrics.baseTargetGross)}, meta alta ${money(metrics.highTargetGross)}`}>
+            <div className="h-[280px] min-w-0" role="img" aria-label={`Gráfico del mes: venta actual ${money(metrics.gross)}, punto de equilibrio con IVA ${money(metrics.breakEvenGross)}, meta previa ${money(salesGoal)}, meta base ${money(metrics.baseTargetGross)}, meta alta ${money(metrics.highTargetGross)}`}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={salesTargetChart} margin={{ top: 12, right: 12, left: 4, bottom: 8 }}>
                   <CartesianGrid stroke="#e5e9df" strokeDasharray="3 3" vertical={false} />
@@ -430,17 +448,17 @@ export function AdminReportsPage() {
             </div>
           </div>
           <div className="mt-4 grid gap-3 border-t border-[#e5e9df] pt-4 sm:grid-cols-2">
-            <p className="rounded-xl bg-white p-3 text-xs text-[#355d50]">Venta neta: <strong>{money(metrics.net)}</strong> · Punto de equilibrio: <strong>{money(metrics.breakEvenNet)}</strong></p>
+            <p className="rounded-xl bg-white p-3 text-xs text-[#355d50]">Venta neta: <strong>{money(metrics.net)}</strong> · Punto de equilibrio con IVA: <strong>{money(metrics.breakEvenGross)}</strong></p>
             <p className="rounded-xl bg-[#e4efe9] p-3 text-xs text-[#355d50]">Bono de ventas líquido estimado por colaborador: <strong>{money(metrics.bonusEach)}</strong>, antes de los bonos fijos de asistencia y cero reclamos.</p>
           </div>
-          <p className="mt-3 text-[10px] text-[#8aa097]">Meta previa: $7.999.999. El primer bono se activa desde $8.000.000 brutos. Solo considera órdenes pagadas o entregadas de esta sucursal en el mes seleccionado.</p>
+          <p className="mt-3 text-[10px] text-[#8aa097]">El equilibrio incluye el costo empresa de 2 trabajadores y 1 supervisor, el arriendo y los costos generales; está convertido a venta bruta con IVA y redondeado al millar siguiente. Meta previa: $7.999.999; el primer bono se activa desde $8.000.000 brutos. Solo considera órdenes pagadas o entregadas de esta sucursal en el mes seleccionado.</p>
         </CardContent></Card>
         <Card className="border-[#dfe2d8] bg-[#faf8f0]"><CardHeader><CardTitle className="display-font text-lg text-[#173a32]">Control de tiempos</CardTitle><p className="text-xs text-[#789087]">Servicios con tiempo estimado y duración registrada.</p></CardHeader><CardContent><div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-[#e4efe9] p-4"><p className="text-xs text-[#668279]">Promedio real</p><strong className="display-font mt-1 block text-2xl text-[#173a32]">{metrics.averageMinutes} min</strong></div><div className="rounded-xl bg-[#fff0c9] p-4"><p className="text-xs text-[#906d19]">Con tiempo definido</p><strong className="display-font mt-1 block text-2xl text-[#173a32]">{metrics.estimatedOrders}</strong></div></div><p className="mt-4 text-xs text-[#668279]">{metrics.onTimeOrders} servicios finalizaron dentro del tiempo estimado.</p></CardContent></Card>
       </div>
     </>}
     <Card className="mt-5 border-[#dfe2d8] bg-[#faf8f0]"><CardHeader><CardTitle className="display-font flex items-center gap-2 text-lg text-[#173a32]"><FileSpreadsheet size={19} /> Conectar archivo Excel</CardTitle><p className="text-xs text-[#789087]">Importa tarifas, parámetros y ventas del registro diario. La vista previa aparece antes de guardar.</p></CardHeader><CardContent>
       <label className="inline-flex cursor-pointer items-center rounded-xl border border-[#cbdad0] bg-white px-4 py-2.5 text-sm font-bold text-[#285c4d] hover:bg-[#eef5ef]"><Upload size={16} className="mr-2" /> Seleccionar Excel<input type="file" accept=".xlsx,.xls" onChange={onFile} className="sr-only" /></label>
-      {preview && <div className="mt-4 rounded-xl border border-[#dfe2d8] bg-white p-4"><p className="font-bold text-[#173a32]">{preview.fileName}</p><p className="mt-1 text-sm text-[#668279]">{preview.services.length} servicios y {preview.sales.length} ventas detectados · IVA {Math.round(preview.parameters.ivaRate * 100)}% · piso de bonos {money(preview.parameters.bonusFloorGross)} · punto de equilibrio neto {money(preview.parameters.breakEvenNet)}</p><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-xs"><thead><tr className="border-b text-[#789087]"><th className="py-2">Fecha</th><th>Patente</th><th>Servicios</th><th className="text-right">Subtotal</th><th className="text-right">Descuento</th><th className="text-right">Total</th></tr></thead><tbody>{preview.sales.slice(0, 5).map((sale) => <tr key={`${sale.rowNumber}-${sale.plate}`} className="border-b border-[#eef0e8] text-[#355d50]"><td className="py-2">{new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", dateStyle: "short" }).format(new Date(sale.date))}</td><td>{sale.plate}</td><td>{sale.services.join(" + ")}</td><td className="text-right">{money(sale.subtotal)}</td><td className="text-right">{money(sale.discount)}</td><td className="text-right font-bold">{money(sale.gross)}</td></tr>)}</tbody></table></div><p className="mt-2 text-xs text-[#789087]">Se agregarán ventas históricas que aún no estén cargadas y se actualizará el catálogo para órdenes futuras. Reimportar el mismo archivo no duplica ventas ni modifica órdenes existentes.</p><Button onClick={applyImport} disabled={saving} className="mt-4 rounded-xl bg-[#1e6b58] text-white">{saving ? "Aplicando…" : "Confirmar importación"}</Button></div>}
+      {preview && <div className="mt-4 rounded-xl border border-[#dfe2d8] bg-white p-4"><p className="font-bold text-[#173a32]">{preview.fileName}</p><p className="mt-1 text-sm text-[#668279]">{preview.services.length} servicios y {preview.sales.length} ventas detectados · IVA {Math.round(preview.parameters.ivaRate * 100)}% · piso de bonos {money(preview.parameters.bonusFloorGross)} · punto de equilibrio con IVA {money(grossBreakEvenIncludingVat(preview.parameters.breakEvenNet, preview.parameters.ivaRate))}</p><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-xs"><thead><tr className="border-b text-[#789087]"><th className="py-2">Fecha</th><th>Patente</th><th>Servicios</th><th className="text-right">Subtotal</th><th className="text-right">Descuento</th><th className="text-right">Total</th></tr></thead><tbody>{preview.sales.slice(0, 5).map((sale) => <tr key={`${sale.rowNumber}-${sale.plate}`} className="border-b border-[#eef0e8] text-[#355d50]"><td className="py-2">{new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", dateStyle: "short" }).format(new Date(sale.date))}</td><td>{sale.plate}</td><td>{sale.services.join(" + ")}</td><td className="text-right">{money(sale.subtotal)}</td><td className="text-right">{money(sale.discount)}</td><td className="text-right font-bold">{money(sale.gross)}</td></tr>)}</tbody></table></div><p className="mt-2 text-xs text-[#789087]">Se agregarán ventas históricas que aún no estén cargadas y se actualizará el catálogo para órdenes futuras. Reimportar el mismo archivo no duplica ventas ni modifica órdenes existentes.</p><Button onClick={applyImport} disabled={saving} className="mt-4 rounded-xl bg-[#1e6b58] text-white">{saving ? "Aplicando…" : "Confirmar importación"}</Button></div>}
       <p className="mt-3 text-[11px] text-[#8aa097]">La exportación incluye el resumen mensual y el detalle de órdenes. Acceso restringido también desde el servidor.</p>
     </CardContent></Card>
   </div>;
