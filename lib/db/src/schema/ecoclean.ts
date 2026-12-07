@@ -38,6 +38,7 @@ export const services = pgTable("ecoclean_services", {
   priceMedium: integer("price_medium"),
   priceLarge: integer("price_large"),
   estimatedMinutes: integer("estimated_minutes"),
+  sortOrder: integer("sort_order").notNull().default(0),
   active: boolean("active").notNull().default(true),
 });
 

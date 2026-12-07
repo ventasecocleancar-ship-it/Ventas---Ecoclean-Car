@@ -632,6 +632,8 @@ export const getServicesResponsePriceLargeMin = 0;
 
 export const getServicesResponseEstimatedMinutesMax = 1440;
 
+export const getServicesResponseSortOrderMin = 0;
+
 
 
 export const GetServicesResponseItem = zod.object({
@@ -644,6 +646,7 @@ export const GetServicesResponseItem = zod.object({
   "priceMedium": zod.number().int().min(getServicesResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(getServicesResponsePriceLargeMin),
   "estimatedMinutes": zod.number().int().min(1).max(getServicesResponseEstimatedMinutesMax).nullable(),
+  "sortOrder": zod.number().int().min(getServicesResponseSortOrderMin),
   "active": zod.boolean()
 })
 export const GetServicesResponse = zod.array(GetServicesResponseItem)
@@ -683,6 +686,8 @@ export const createServiceResponsePriceLargeMin = 0;
 
 export const createServiceResponseEstimatedMinutesMax = 1440;
 
+export const createServiceResponseSortOrderMin = 0;
+
 
 
 export const CreateServiceResponse = zod.object({
@@ -695,8 +700,50 @@ export const CreateServiceResponse = zod.object({
   "priceMedium": zod.number().int().min(createServiceResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(createServiceResponsePriceLargeMin),
   "estimatedMinutes": zod.number().int().min(1).max(createServiceResponseEstimatedMinutesMax).nullable(),
+  "sortOrder": zod.number().int().min(createServiceResponseSortOrderMin),
   "active": zod.boolean()
 })
+
+
+/**
+ * @summary Save the custom catalog order
+ */
+
+
+
+
+export const ReorderServicesBody = zod.object({
+  "serviceIds": zod.array(zod.number().int().min(1)).min(1)
+})
+
+export const reorderServicesResponsePriceMin = 0;
+
+export const reorderServicesResponsePriceSmallMin = 0;
+
+export const reorderServicesResponsePriceMediumMin = 0;
+
+export const reorderServicesResponsePriceLargeMin = 0;
+
+export const reorderServicesResponseEstimatedMinutesMax = 1440;
+
+export const reorderServicesResponseSortOrderMin = 0;
+
+
+
+export const ReorderServicesResponseItem = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "category": zod.enum(['LAVADO', 'ADICIONAL', 'ESPECIALIZADO', 'GENERAL']),
+  "price": zod.number().int().min(reorderServicesResponsePriceMin),
+  "priceSmall": zod.number().int().min(reorderServicesResponsePriceSmallMin),
+  "priceMedium": zod.number().int().min(reorderServicesResponsePriceMediumMin),
+  "priceLarge": zod.number().int().min(reorderServicesResponsePriceLargeMin),
+  "estimatedMinutes": zod.number().int().min(1).max(reorderServicesResponseEstimatedMinutesMax).nullable(),
+  "sortOrder": zod.number().int().min(reorderServicesResponseSortOrderMin),
+  "active": zod.boolean()
+})
+export const ReorderServicesResponse = zod.array(ReorderServicesResponseItem)
 
 
 /**
@@ -738,6 +785,8 @@ export const updateServiceResponsePriceLargeMin = 0;
 
 export const updateServiceResponseEstimatedMinutesMax = 1440;
 
+export const updateServiceResponseSortOrderMin = 0;
+
 
 
 export const UpdateServiceResponse = zod.object({
@@ -750,6 +799,7 @@ export const UpdateServiceResponse = zod.object({
   "priceMedium": zod.number().int().min(updateServiceResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(updateServiceResponsePriceLargeMin),
   "estimatedMinutes": zod.number().int().min(1).max(updateServiceResponseEstimatedMinutesMax).nullable(),
+  "sortOrder": zod.number().int().min(updateServiceResponseSortOrderMin),
   "active": zod.boolean()
 })
 
@@ -771,6 +821,8 @@ export const deleteServiceResponsePriceLargeMin = 0;
 
 export const deleteServiceResponseEstimatedMinutesMax = 1440;
 
+export const deleteServiceResponseSortOrderMin = 0;
+
 
 
 export const DeleteServiceResponse = zod.object({
@@ -783,6 +835,7 @@ export const DeleteServiceResponse = zod.object({
   "priceMedium": zod.number().int().min(deleteServiceResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(deleteServiceResponsePriceLargeMin),
   "estimatedMinutes": zod.number().int().min(1).max(deleteServiceResponseEstimatedMinutesMax).nullable(),
+  "sortOrder": zod.number().int().min(deleteServiceResponseSortOrderMin),
   "active": zod.boolean()
 })
 

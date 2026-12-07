@@ -4,7 +4,7 @@ import { ClerkProvider, Show, SignIn, SignUp, useAuth, useClerk, useUser } from 
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import {
-  Activity, ArrowLeft, ArrowRight, Bell, Boxes, CarFront, Check, ChevronRight, FileSpreadsheet,
+  Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bell, Boxes, CarFront, Check, ChevronRight, FileSpreadsheet,
   CircleDollarSign, ClipboardCheck, Clock3, Copy, Droplets, ExternalLink, FileClock, Filter, Gauge,
   LayoutDashboard, Mail, Menu, MoreHorizontal, PanelLeft, Pencil, Plus, Printer, ReceiptText,
   RefreshCw, ScanLine, Search, Settings2, ShieldCheck, Sparkles, Timer, Trash2, UserPlus, UsersRound, WalletCards, X,
@@ -17,7 +17,7 @@ import {
   getGetBootstrapStatusQueryKey, getGetNotificationSettingsQueryKey, getGetServicesQueryKey, getGetUsersQueryKey, getGetBranchSettingsQueryKey, useGetBranchSettings, useCreateOrder, useCreateService, useDeleteService, useDeleteUser,
   useCreateOrderTrackingLink, useGetAuditEvents, useGetBootstrapStatus, useGetCurrentUser, useGetDashboard, useGetOrder, useGetOrders, useGetServices, useGetUsers,
   useGetOrderByBarcode, useGetNotificationSettings, useInviteUser, useRecordPayment, useSendBackupNotification, useSendOrderReceipt, useUpdateNotificationSettings, useUpdateOrder, useUpdateOrderStatus,
-  useUpdateService, type UserAccount, UserRole,
+  useReorderServices, useUpdateService, type UserAccount, UserRole,
 } from '@workspace/api-client-react';
 import { WorkerManagementPage } from '@/pages/WorkerManagementPage';
 import { CustomerStatusPage } from '@/pages/CustomerStatusPage';
@@ -121,9 +121,9 @@ const shortDate = (value: string) => new Intl.DateTimeFormat('es-CL', { day: '2-
 const todayLabel = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
 const demoServices: Service[] = [
-  { id: 1, name: 'Lavado eco exterior', description: 'Lavado de bajo consumo con secado manual.', category: ServiceCategory.LAVADO, price: 8900, priceSmall: 8900, priceMedium: 8900, priceLarge: 8900, estimatedMinutes: null, active: true },
-  { id: 2, name: 'Interior + exterior', description: 'Limpieza profunda para volver a estrenar.', category: ServiceCategory.LAVADO, price: 14900, priceSmall: 14900, priceMedium: 14900, priceLarge: 14900, estimatedMinutes: null, active: true },
-  { id: 3, name: 'Detalle premium', description: 'Terminación fina, llantas y protección.', category: ServiceCategory.ESPECIALIZADO, price: 24900, priceSmall: 24900, priceMedium: 24900, priceLarge: 24900, estimatedMinutes: null, active: true },
+  { id: 1, name: 'Lavado eco exterior', description: 'Lavado de bajo consumo con secado manual.', category: ServiceCategory.LAVADO, price: 8900, priceSmall: 8900, priceMedium: 8900, priceLarge: 8900, estimatedMinutes: null, sortOrder: 0, active: true },
+  { id: 2, name: 'Interior + exterior', description: 'Limpieza profunda para volver a estrenar.', category: ServiceCategory.LAVADO, price: 14900, priceSmall: 14900, priceMedium: 14900, priceLarge: 14900, estimatedMinutes: null, sortOrder: 1, active: true },
+  { id: 3, name: 'Detalle premium', description: 'Terminación fina, llantas y protección.', category: ServiceCategory.ESPECIALIZADO, price: 24900, priceSmall: 24900, priceMedium: 24900, priceLarge: 24900, estimatedMinutes: null, sortOrder: 2, active: true },
 ];
 const demoOrders: Order[] = [
   { id: 1, number: 'EC-1048', plate: 'KJ-PD-42', customer: 'Camila Rojas', phone: '+56 9 6218 4420', customerEmail: null, receiptEmailStatus: 'NO_ENVIADO', receiptSentAt: null, serviceId: 2, serviceName: 'Interior + exterior', estimatedMinutes: null, serviceStartedAt: null, estimatedFinishAt: null, serviceFinishedAt: null, actualDurationMinutes: null, workerCount: null, workerName: null, workerPartnerName: null, vehicleSize: VehicleSize.MEDIANO, subtotal: 14900, discountType: null, discountValue: null, discountAmount: 0, price: 14900, backupNotificationStatus: 'NO_CONFIGURADO', backupNotificationEmail: null, backupNotifiedAt: null, status: OrderStatus.PENDIENTE_DE_PAGO, createdAt: new Date(Date.now() - 38 * 60000).toISOString(), updatedAt: new Date(Date.now() - 8 * 60000).toISOString(), enteredBy: 'Martina Soto', lastActionBy: 'Diego M.', paymentMethod: null, barcode: 'EC10480001' },
@@ -891,6 +891,8 @@ function ServicesPage() {
   const create = useCreateService();
   const updateService = useUpdateService();
   const removeService = useDeleteService();
+  const reorderServices = useReorderServices();
+  const categories = [ServiceCategory.LAVADO, ServiceCategory.ADICIONAL, ServiceCategory.ESPECIALIZADO, ServiceCategory.GENERAL];
   const services = query.isError && clerkPubKey ? [] : query.data ?? (query.isError ? demoServices : []);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -938,6 +940,11 @@ function ServicesPage() {
       setNotice('El tiempo estimado debe ser un número entero entre 1 y 1.440 minutos.');
       return;
     }
+    const prices = [form.priceSmall, form.priceMedium, form.priceLarge].map(Number);
+    if (prices.some(price => !Number.isSafeInteger(price) || price < 0)) {
+      setNotice('Ingresa precios enteros iguales o mayores que cero para los tres tamaños.');
+      return;
+    }
     const serviceFields = {
       name: form.name.trim(),
       description: form.description.trim(),
@@ -950,7 +957,7 @@ function ServicesPage() {
       const data = { ...serviceFields, estimatedMinutes };
       updateService.mutate({ id: editingId, data }, {
         onSuccess: () => saveSuccess('Servicio y precios actualizados. Las órdenes anteriores mantienen sus valores.'),
-        onError: () => setNotice('No pudimos actualizar el servicio.'),
+        onError: error => setNotice(error instanceof Error ? `No pudimos guardar el servicio. Verifica que ingresaste como ADMIN. ${error.message}` : 'No pudimos guardar el servicio.'),
       });
       return;
     }
@@ -981,11 +988,39 @@ function ServicesPage() {
       onError: () => setNotice('No se pudo reactivar el servicio.'),
     });
   };
+  const moveService = (serviceId: number, direction: -1 | 1) => {
+    if (!canManageServices || reorderServices.isPending) return;
+    let moved = false;
+    const serviceIds = categories.flatMap(category => {
+      const group = services
+        .filter(service => service.category === category)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+      if (group.some(service => service.id === serviceId)) {
+        const currentIndex = group.findIndex(service => service.id === serviceId);
+        const nextIndex = currentIndex + direction;
+        if (nextIndex >= 0 && nextIndex < group.length) {
+          [group[currentIndex], group[nextIndex]] = [group[nextIndex]!, group[currentIndex]!];
+          moved = true;
+        }
+      }
+      return group.map(service => service.id);
+    });
+    if (!moved) return;
+    setNotice('');
+    reorderServices.mutate({ data: { serviceIds } }, {
+      onSuccess: orderedServices => {
+        queryClient.setQueryData(getGetServicesQueryKey(), orderedServices);
+        void queryClient.invalidateQueries({ queryKey: getGetServicesQueryKey() });
+        setNotice('Orden personalizado guardado.');
+      },
+      onError: error => setNotice(error instanceof Error ? `No se pudo guardar el orden. Verifica que ingresaste como ADMIN. ${error.message}` : 'No se pudo guardar el orden.'),
+    });
+  };
   const saving = create.isPending || updateService.isPending;
-  const categories = [ServiceCategory.LAVADO, ServiceCategory.ADICIONAL, ServiceCategory.ESPECIALIZADO, ServiceCategory.GENERAL];
   return <div className="page-in">
     <PageTitle eyebrow="Catálogo de atención" title="Servicios" description={canManageServices ? "Administra los servicios, precios y tiempos estándar." : "Consulta los servicios, precios y tiempos definidos por ADMIN."} action={canManageServices ? <Button type="button" data-testid="button-open-service-form" onClick={() => { setEditingId(null); setForm(emptyForm()); setOpen(true); }} className="rounded-xl bg-[#1e6b58] font-bold text-[#fbf5e8] hover:bg-[#285c4d]"><Plus size={17} /> Nuevo servicio</Button> : undefined} />
     {currentUser.data && !canManageServices && <p data-testid="status-services-readonly" className="mb-4 rounded-xl bg-[#e4efe9] p-4 text-sm text-[#285c4d]">Catálogo de solo lectura. Solo ADMIN puede crear, editar, quitar o reactivar servicios.</p>}
+    {currentUser.isError && <p data-testid="status-services-permission-error" role="alert" className="mb-4 rounded-xl border border-[#e6c9be] bg-[#fff1eb] p-4 text-sm text-[#a64a30]">No se pudo verificar tu permiso para editar. Actualiza la página o vuelve a ingresar con la cuenta ADMIN.</p>}
     <p data-testid="status-service-sync" className="mb-4 text-xs text-[#668279]">Los tiempos guardados por ADMIN se actualizan automáticamente aquí cada 5 segundos. <button type="button" data-testid="button-refresh-services" className="font-bold underline" disabled={query.isFetching} onClick={() => query.refetch()}>{query.isFetching ? 'Actualizando…' : 'Actualizar ahora'}</button></p>
     {query.isError && <div role="alert" className="mb-4 rounded-xl border border-[#e8c7bc] bg-[#fff1eb] p-4 text-sm">No se pudieron cargar los servicios. Usa “Actualizar ahora” para reintentar.</div>}
     {notice && <div data-testid="status-service-notice" className="mb-5 rounded-xl border border-[#bcd9c8] bg-[#e4f1e8] px-4 py-3 text-xs font-semibold text-[#2d765e]">{notice}</div>}
@@ -1016,11 +1051,11 @@ function ServicesPage() {
       const group = services.filter(service => service.category === category);
       if (!group.length) return null;
       return <section key={category} className="mb-8">
-        <div className="mb-3 flex items-center justify-between"><div><h2 className="display-font text-xl font-bold text-[#173a32]">{serviceCategoryLabel(category)}</h2><p className="text-xs text-[#789087]">{group.filter(service => service.active).length} activos · precios en CLP</p></div></div>
+        <div className="mb-3 flex items-center justify-between"><div><h2 className="display-font text-xl font-bold text-[#173a32]">{serviceCategoryLabel(category)}</h2><p className="text-xs text-[#789087]">{group.filter(service => service.active).length} activos · precios en CLP{canManageServices ? ' · usa las flechas para ordenar' : ''}</p></div></div>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {group.map(service => <Card key={service.id} data-testid={`card-service-${service.id}`} className={`border-[#dfe2d8] bg-[#faf8f0] ${!service.active ? 'opacity-75' : ''}`}>
+          {group.map((service, index) => <Card key={service.id} data-testid={`card-service-${service.id}`} className={`border-[#dfe2d8] bg-[#faf8f0] ${!service.active ? 'opacity-75' : ''}`}>
             <CardContent className="p-5">
-              <div className="flex items-start justify-between"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e4efe9] text-[#2f9274]"><Droplets size={18} /></span><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${service.active ? 'bg-[#e4efe9] text-[#2d765e]' : 'bg-[#eee9de] text-[#897e70]'}`}>{service.active ? 'Activo' : 'Pausado'}</span></div>
+               <div className="flex items-start justify-between"><div className="flex items-center gap-2"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e4efe9] text-[#2f9274]"><Droplets size={18} /></span>{canManageServices && <div className="flex gap-1"><Button type="button" data-testid={`button-move-service-up-${service.id}`} aria-label={`Mover ${service.name} arriba`} title="Mover arriba" disabled={reorderServices.isPending || index === 0} onClick={() => moveService(service.id, -1)} variant="outline" className="h-8 w-8 rounded-lg border-[#ccd9d1] p-0 text-[#285c4d]"><ArrowUp size={14} /></Button><Button type="button" data-testid={`button-move-service-down-${service.id}`} aria-label={`Mover ${service.name} abajo`} title="Mover abajo" disabled={reorderServices.isPending || index === group.length - 1} onClick={() => moveService(service.id, 1)} variant="outline" className="h-8 w-8 rounded-lg border-[#ccd9d1] p-0 text-[#285c4d]"><ArrowDown size={14} /></Button></div>}</div><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${service.active ? 'bg-[#e4efe9] text-[#2d765e]' : 'bg-[#eee9de] text-[#897e70]'}`}>{service.active ? 'Activo' : 'Pausado'}</span></div>
               <h3 data-testid={`text-service-name-${service.id}`} className="display-font mt-5 text-lg font-bold text-[#173a32]">{service.name}</h3>
               <p className="mt-2 min-h-10 text-xs leading-5 text-[#789087]">{service.description || 'Sin descripción.'}</p>
               <div data-testid={`text-service-estimate-${service.id}`} className={`mt-3 inline-flex rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${service.estimatedMinutes === null ? 'bg-[#fff0c9] text-[#906d19]' : 'bg-[#e4efe9] text-[#2d765e]'}`}>{service.estimatedMinutes === null ? 'Tiempo por configurar' : `${service.estimatedMinutes} min estimados`}</div>
@@ -1029,7 +1064,7 @@ function ServicesPage() {
                 {[['Pequeño', service.priceSmall], ['Mediano', service.priceMedium], ['Grande', service.priceLarge]].map(([label, price]) => <div key={label} className="rounded-lg bg-[#f1f2eb] p-2"><p className="text-[9px] uppercase tracking-wide text-[#8aa097]">{label}</p><strong className="mt-1 block text-xs text-[#285c4d]">{money(Number(price))}</strong></div>)}
               </div>
               {canManageServices && <div className="mt-4 flex flex-wrap gap-2">
-                <Button type="button" data-testid={`button-edit-service-${service.id}`} onClick={() => beginEdit(service)} variant="outline" className="h-9 rounded-lg border-[#ccd9d1] px-3 text-xs font-bold text-[#285c4d]"><Pencil size={13} /> Editar</Button>
+                 <Button type="button" data-testid={`button-edit-service-${service.id}`} title="Editar nombre, precios y tiempo" onClick={() => beginEdit(service)} variant="outline" className="h-9 rounded-lg border-[#ccd9d1] px-3 text-xs font-bold text-[#285c4d]"><Pencil size={13} /> Editar precios</Button>
                 {service.active ? <Button type="button" data-testid={`button-remove-service-${service.id}`} disabled={removeService.isPending} onClick={() => remove(service)} variant="outline" className="h-9 rounded-lg border-[#e6c9be] px-3 text-xs font-bold text-[#a64a30]"><Trash2 size={13} /> Quitar</Button> : <Button type="button" data-testid={`button-restore-service-${service.id}`} disabled={updateService.isPending} onClick={() => restore(service)} variant="outline" className="h-9 rounded-lg border-[#bcd9c8] px-3 text-xs font-bold text-[#2d765e]"><RefreshCw size={13} /> Reactivar</Button>}
               </div>}
             </CardContent>

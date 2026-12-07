@@ -145,6 +145,8 @@ export interface Service {
      * @nullable
      */
   estimatedMinutes: number | null;
+  /** @minimum 0 */
+  sortOrder: number;
   active: boolean;
 }
 
@@ -185,6 +187,14 @@ export interface ServiceUpdate {
      */
   estimatedMinutes?: number | null;
   active?: boolean;
+}
+
+export interface ServiceOrderUpdate {
+  /**
+     * @minItems 1
+     * @items.minimum 1
+     */
+  serviceIds: number[];
 }
 
 export type VehicleSize = typeof VehicleSize[keyof typeof VehicleSize];

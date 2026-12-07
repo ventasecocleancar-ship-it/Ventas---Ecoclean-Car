@@ -61,6 +61,7 @@ export * from './receiptEmailStatus';
 export * from './service';
 export * from './serviceCategory';
 export * from './serviceInput';
+export * from './serviceOrderUpdate';
 export * from './serviceUpdate';
 export * from './shiftNotesInput';
 export * from './shiftSummary';

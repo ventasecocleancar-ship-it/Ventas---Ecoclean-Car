@@ -26,5 +26,7 @@ export interface Service {
      * @nullable
      */
   estimatedMinutes: number | null;
+  /** @minimum 0 */
+  sortOrder: number;
   active: boolean;
 }

@@ -361,6 +361,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Service"
+  /services/reorder:
+    post:
+      operationId: reorderServices
+      tags: [services]
+      summary: Save the custom catalog order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceOrderUpdate"
+      responses:
+        "200":
+          description: Services in their saved order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Service"
   /services/{id}:
     patch:
       operationId: updateService
@@ -1018,7 +1038,7 @@ components:
         - status
     Service:
       type: object
-      required: [id, name, description, category, price, priceSmall, priceMedium, priceLarge, estimatedMinutes, active]
+      required: [id, name, description, category, price, priceSmall, priceMedium, priceLarge, estimatedMinutes, sortOrder, active]
       properties:
         id: { type: integer }
         name: { type: string }
@@ -1030,6 +1050,7 @@ components:
         priceMedium: { type: integer, minimum: 0 }
         priceLarge: { type: integer, minimum: 0 }
         estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        sortOrder: { type: integer, minimum: 0 }
         active: { type: boolean }
     ServiceInput:
       type: object
@@ -1055,6 +1076,15 @@ components:
         priceLarge: { type: integer, minimum: 0 }
         estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
         active: { type: boolean }
+    ServiceOrderUpdate:
+      type: object
+      required: [serviceIds]
+      properties:
+        serviceIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
     ServiceCategory:
       type: string
       enum: [LAVADO, ADICIONAL, ESPECIALIZADO, GENERAL]

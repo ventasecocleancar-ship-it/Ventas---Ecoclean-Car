@@ -5,6 +5,8 @@ import { clerkClient, getAuth } from "@clerk/express";
 import {
   CreateOrderBody,
   CreateServiceBody,
+  ReorderServicesBody,
+  ReorderServicesResponse,
   StartWorkerServiceBody,
   AddWorkerPartnerBody,
   GetOrdersQueryParams,
@@ -36,6 +38,7 @@ import {
 } from "../lib/order-receipt";
 import { calculateOrderDiscount, recalculateOrderDiscount } from "../lib/order-pricing";
 import { acceptedInvitationRole } from "../lib/invitation-role";
+import { isCompleteServiceOrder } from "../lib/service-order";
 import {
   BASELINE_OPERATOR_COUNT,
   BASELINE_SUPERVISOR_COUNT,
@@ -486,6 +489,7 @@ function serializeService(service: typeof services.$inferSelect) {
     priceMedium,
     priceLarge: service.priceLarge ?? service.price,
     estimatedMinutes: service.estimatedMinutes,
+    sortOrder: service.sortOrder,
     active: service.active,
   };
 }
@@ -675,20 +679,28 @@ let seedPromise: Promise<void> | null = null;
 async function ensureSeeded() {
   if (seedPromise) return seedPromise;
   seedPromise = (async () => {
+    const existingCatalog = await db.select({
+      id: services.id,
+      name: services.name,
+      sortOrder: services.sortOrder,
+    }).from(services).orderBy(asc(services.sortOrder), asc(services.id));
     const existingNames = new Set(
-      (await db.select({ name: services.name }).from(services))
+      existingCatalog
         .map(({ name }) => name.trim().toLocaleLowerCase("es-CL")),
     );
     const missingCatalogServices = catalogSeed.filter(
       ({ name }) => !existingNames.has(name.trim().toLocaleLowerCase("es-CL")),
-    );
+    ).map((service, index) => ({
+      ...service,
+      sortOrder: (existingCatalog.at(-1)?.sortOrder ?? -1) + index + 1,
+    }));
     if (missingCatalogServices.length > 0) {
       await db.insert(services).values(missingCatalogServices);
     }
 
     const existingOrders = await db.select({ id: orders.id }).from(orders).limit(1);
     if (existingOrders.length === 0) {
-      const catalog = await db.select().from(services).orderBy(asc(services.id));
+      const catalog = await db.select().from(services).orderBy(asc(services.sortOrder), asc(services.id));
       if (catalog[0]) {
         const [created] = await db
           .insert(orders)
@@ -1290,6 +1302,9 @@ router.put("/reports/import", async (req, res) => {
   let newSales = 0;
   let duplicateSales = 0;
   await db.transaction(async (tx) => {
+    const [lastService] = await tx.select({ sortOrder: services.sortOrder }).from(services)
+      .orderBy(desc(services.sortOrder), desc(services.id)).limit(1);
+    let nextSortOrder = (lastService?.sortOrder ?? -1) + 1;
     for (const service of validServices) {
       const name = String(service.name).trim();
       const [existing] = await tx.select().from(services).where(ilike(services.name, name)).limit(1);
@@ -1304,7 +1319,13 @@ router.put("/reports/import", async (req, res) => {
         active: true,
       };
       if (existing) await tx.update(services).set(values).where(eq(services.id, existing.id));
-      else await tx.insert(services).values(values);
+      else {
+        await tx.insert(services).values({
+          ...values,
+          sortOrder: nextSortOrder,
+        });
+        nextSortOrder += 1;
+      }
     }
     await tx.insert(managementSettings).values({ id: 1, parameters, updatedAt: new Date() })
       .onConflictDoUpdate({ target: managementSettings.id, set: { parameters, updatedAt: new Date() } });
@@ -1356,8 +1377,32 @@ router.put("/reports/import", async (req, res) => {
 
 router.get("/services", async (req, res) => {
   if (!requireActor(req, res)) return;
-  const rows = await db.select().from(services).orderBy(asc(services.id));
+  const rows = await db.select().from(services).orderBy(asc(services.sortOrder), asc(services.id));
   res.json(rows.map(serializeService));
+});
+
+router.post("/services/reorder", async (req, res): Promise<void> => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const parsed = ReorderServicesBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const requestedIds = parsed.data.serviceIds;
+  const existing = await db.select({ id: services.id }).from(services);
+  if (!isCompleteServiceOrder(requestedIds, existing.map((service) => service.id))) {
+    res.status(400).json({ error: "Envía cada servicio del catálogo una sola vez" });
+    return;
+  }
+  await db.transaction(async (tx) => {
+    for (const [sortOrder, id] of requestedIds.entries()) {
+      await tx.update(services).set({ sortOrder }).where(eq(services.id, id));
+    }
+  });
+  const rows = await db.select().from(services).orderBy(asc(services.sortOrder), asc(services.id));
+  await addAudit(admin.userId, "SERVICIOS_REORDENADOS", "Orden del catálogo de servicios actualizado");
+  res.json(ReorderServicesResponse.parse(rows.map(serializeService)));
 });
 
 router.post("/services", async (req, res) => {
@@ -1365,6 +1410,8 @@ router.post("/services", async (req, res) => {
   if (!admin) return;
   const actor = admin.userId;
   const input = CreateServiceBody.parse(req.body);
+  const [lastService] = await db.select({ sortOrder: services.sortOrder }).from(services)
+    .orderBy(desc(services.sortOrder), desc(services.id)).limit(1);
   const [created] = await db.insert(services).values({
     name: input.name.trim(),
     description: input.description.trim(),
@@ -1374,6 +1421,7 @@ router.post("/services", async (req, res) => {
     priceMedium: input.priceMedium,
     priceLarge: input.priceLarge,
     estimatedMinutes: input.estimatedMinutes,
+    sortOrder: (lastService?.sortOrder ?? -1) + 1,
     active: true,
   }).returning();
   if (!created) {
