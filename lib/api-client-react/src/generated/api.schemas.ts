@@ -724,15 +724,120 @@ export type ManagementReportMetrics = {
   onTimeOrders: number;
 };
 
+export type ManagementReportFinance = {
+  rentEnabled: boolean;
+  ufValueClp: number;
+  rentBase: number;
+  rentVariableRate: number;
+  rentVariable: number;
+  rentTotal: number;
+  payrollBaseLiquid: number;
+  payrollBonusesLiquid: number;
+  payrollCompanyCost: number;
+  managementCost: number;
+  commonExpenses: number;
+  suppliesCost: number;
+  electricityCost: number;
+  variableSuppliesCost: number;
+  otherFixedCosts: number;
+  estimatedOperatingResult: number;
+};
+
+export type ManagementReportStaffItemRole = typeof ManagementReportStaffItemRole[keyof typeof ManagementReportStaffItemRole];
+
+
+export const ManagementReportStaffItemRole = {
+  OPERADOR: 'OPERADOR',
+  SUPERVISOR: 'SUPERVISOR',
+} as const;
+
+export type ManagementReportStaffItem = {
+  userId: string;
+  displayName: string;
+  role: ManagementReportStaffItemRole;
+  baseSalary: number;
+  absences: number;
+  complaints: number;
+  reviewed: boolean;
+  salesBonus: number;
+  attendanceBonus: number;
+  noComplaintsBonus: number;
+  totalLiquid: number;
+  companyCost: number;
+};
+
 export type ManagementReportParameters = {[key: string]: number};
 
 export type ManagementReportRowsItem = {[key: string]: string | number | null};
 
 export interface ManagementReport {
   month: string;
+  branchId: number;
+  branchName: string;
   metrics: ManagementReportMetrics;
+  finance: ManagementReportFinance;
+  staff: ManagementReportStaffItem[];
   parameters: ManagementReportParameters;
   rows: ManagementReportRowsItem[];
+}
+
+export type MonthlyStaffFinanceInputStaffItem = {
+  /** @minLength 1 */
+  userId: string;
+  /**
+     * @minimum 0
+     * @maximum 100000000
+     */
+  baseSalary: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  absences: number;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     */
+  complaints: number;
+  reviewed: boolean;
+};
+
+export interface MonthlyStaffFinanceInput {
+  /** @minimum 1 */
+  branchId: number;
+  /** @pattern ^\d{4}-(0[1-9]|1[0-2])$ */
+  month: string;
+  /** @minimum 1 */
+  ufValueClp: number;
+  rentEnabled: boolean;
+  /**
+     * @minimum 0
+     * @maximum 100000000
+     */
+  managementCost: number;
+  /**
+     * @minimum 0
+     * @maximum 100000000
+     */
+  commonExpenses: number;
+  /**
+     * @minimum 0
+     * @maximum 100000000
+     */
+  suppliesCost: number;
+  /**
+     * @minimum 0
+     * @maximum 100000000
+     */
+  electricityCost: number;
+  /** @maxItems 200 */
+  staff: MonthlyStaffFinanceInputStaffItem[];
+}
+
+export interface MonthlyStaffFinanceSaved {
+  branchId: number;
+  month: string;
+  savedStaff: number;
 }
 
 export type ManagementWorkbookImportServicesItemCategory = typeof ManagementWorkbookImportServicesItemCategory[keyof typeof ManagementWorkbookImportServicesItemCategory];
@@ -804,6 +909,17 @@ export interface ManagementWorkbookImport {
 }
 
 export type WorkerDeviceTokenParameter = string;
+
+export type GetManagementReportParams = {
+/**
+ * @minimum 1
+ */
+branchId?: number;
+/**
+ * @pattern ^\d{4}-(0[1-9]|1[0-2])$
+ */
+month?: string;
+};
 
 export type ImportManagementWorkbook200 = {
   importedServices: number;

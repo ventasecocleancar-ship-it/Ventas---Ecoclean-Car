@@ -102,8 +102,19 @@ export const GetDashboardResponse = zod.object({
 /**
  * @summary Get administrator-only monthly financial and timing report
  */
+
+export const getManagementReportQueryMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])$');
+
+
+export const GetManagementReportQueryParams = zod.object({
+  "branchId": zod.coerce.number().int().min(1).optional(),
+  "month": zod.coerce.string().regex(getManagementReportQueryMonthRegExp).optional()
+})
+
 export const GetManagementReportResponse = zod.object({
   "month": zod.string(),
+  "branchId": zod.number().int(),
+  "branchName": zod.string(),
   "metrics": zod.object({
   "gross": zod.number().int(),
   "net": zod.number().int(),
@@ -124,8 +135,97 @@ export const GetManagementReportResponse = zod.object({
   "averageMinutes": zod.number().int(),
   "onTimeOrders": zod.number().int()
 }),
+  "finance": zod.object({
+  "rentEnabled": zod.boolean(),
+  "ufValueClp": zod.number().int(),
+  "rentBase": zod.number().int(),
+  "rentVariableRate": zod.number(),
+  "rentVariable": zod.number().int(),
+  "rentTotal": zod.number().int(),
+  "payrollBaseLiquid": zod.number().int(),
+  "payrollBonusesLiquid": zod.number().int(),
+  "payrollCompanyCost": zod.number().int(),
+  "managementCost": zod.number().int(),
+  "commonExpenses": zod.number().int(),
+  "suppliesCost": zod.number().int(),
+  "electricityCost": zod.number().int(),
+  "variableSuppliesCost": zod.number().int(),
+  "otherFixedCosts": zod.number().int(),
+  "estimatedOperatingResult": zod.number().int()
+}),
+  "staff": zod.array(zod.object({
+  "userId": zod.string(),
+  "displayName": zod.string(),
+  "role": zod.enum(['OPERADOR', 'SUPERVISOR']),
+  "baseSalary": zod.number().int(),
+  "absences": zod.number().int(),
+  "complaints": zod.number().int(),
+  "reviewed": zod.boolean(),
+  "salesBonus": zod.number().int(),
+  "attendanceBonus": zod.number().int(),
+  "noComplaintsBonus": zod.number().int(),
+  "totalLiquid": zod.number().int(),
+  "companyCost": zod.number().int()
+})),
   "parameters": zod.record(zod.string(), zod.number()),
   "rows": zod.array(zod.record(zod.string(), zod.union([zod.string(),zod.number()]).nullable()))
+})
+
+
+/**
+ * @summary Save administrator-reviewed salary, attendance, complaint, and rent inputs
+ */
+
+export const saveMonthlyStaffFinanceBodyMonthRegExp = new RegExp('^\\d{4}-(0[1-9]|1[0-2])$');
+
+export const saveMonthlyStaffFinanceBodyManagementCostMin = 0;
+export const saveMonthlyStaffFinanceBodyManagementCostMax = 100000000;
+
+export const saveMonthlyStaffFinanceBodyCommonExpensesMin = 0;
+export const saveMonthlyStaffFinanceBodyCommonExpensesMax = 100000000;
+
+export const saveMonthlyStaffFinanceBodySuppliesCostMin = 0;
+export const saveMonthlyStaffFinanceBodySuppliesCostMax = 100000000;
+
+export const saveMonthlyStaffFinanceBodyElectricityCostMin = 0;
+export const saveMonthlyStaffFinanceBodyElectricityCostMax = 100000000;
+
+
+export const saveMonthlyStaffFinanceBodyStaffItemBaseSalaryMin = 0;
+export const saveMonthlyStaffFinanceBodyStaffItemBaseSalaryMax = 100000000;
+
+export const saveMonthlyStaffFinanceBodyStaffItemAbsencesMin = 0;
+export const saveMonthlyStaffFinanceBodyStaffItemAbsencesMax = 100;
+
+export const saveMonthlyStaffFinanceBodyStaffItemComplaintsMin = 0;
+export const saveMonthlyStaffFinanceBodyStaffItemComplaintsMax = 1000;
+
+export const saveMonthlyStaffFinanceBodyStaffMax = 200;
+
+
+
+export const SaveMonthlyStaffFinanceBody = zod.object({
+  "branchId": zod.number().int().min(1),
+  "month": zod.string().regex(saveMonthlyStaffFinanceBodyMonthRegExp),
+  "ufValueClp": zod.number().int().min(1),
+  "rentEnabled": zod.boolean(),
+  "managementCost": zod.number().int().min(saveMonthlyStaffFinanceBodyManagementCostMin).max(saveMonthlyStaffFinanceBodyManagementCostMax),
+  "commonExpenses": zod.number().int().min(saveMonthlyStaffFinanceBodyCommonExpensesMin).max(saveMonthlyStaffFinanceBodyCommonExpensesMax),
+  "suppliesCost": zod.number().int().min(saveMonthlyStaffFinanceBodySuppliesCostMin).max(saveMonthlyStaffFinanceBodySuppliesCostMax),
+  "electricityCost": zod.number().int().min(saveMonthlyStaffFinanceBodyElectricityCostMin).max(saveMonthlyStaffFinanceBodyElectricityCostMax),
+  "staff": zod.array(zod.object({
+  "userId": zod.string().min(1),
+  "baseSalary": zod.number().int().min(saveMonthlyStaffFinanceBodyStaffItemBaseSalaryMin).max(saveMonthlyStaffFinanceBodyStaffItemBaseSalaryMax),
+  "absences": zod.number().int().min(saveMonthlyStaffFinanceBodyStaffItemAbsencesMin).max(saveMonthlyStaffFinanceBodyStaffItemAbsencesMax),
+  "complaints": zod.number().int().min(saveMonthlyStaffFinanceBodyStaffItemComplaintsMin).max(saveMonthlyStaffFinanceBodyStaffItemComplaintsMax),
+  "reviewed": zod.boolean()
+})).max(saveMonthlyStaffFinanceBodyStaffMax)
+})
+
+export const SaveMonthlyStaffFinanceResponse = zod.object({
+  "branchId": zod.number().int(),
+  "month": zod.string(),
+  "savedStaff": zod.number().int()
 })
 
 

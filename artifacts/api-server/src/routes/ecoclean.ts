@@ -21,6 +21,10 @@ import {
   RevokeWorkerDeviceParams,
   UpdateBranchSettingsBody,
   GetBranchSettingsResponse,
+  GetManagementReportQueryParams,
+  GetManagementReportResponse,
+  SaveMonthlyStaffFinanceBody,
+  SaveMonthlyStaffFinanceResponse,
 } from "@workspace/api-zod";
 import { db } from "@workspace/db";
 import {
@@ -32,6 +36,7 @@ import {
 } from "../lib/order-receipt";
 import { calculateOrderDiscount, recalculateOrderDiscount } from "../lib/order-pricing";
 import { acceptedInvitationRole } from "../lib/invitation-role";
+import { calculateMonthlySalesBonus, calculateVariableRentRate, SALES_BONUS_GROSS_FLOOR } from "../lib/financial-math";
 import { ensureBranches, staffBranchId, setStaffBranch, currentBranch, requestBranchIds } from "../lib/branch-access";
 import { branchRoutes } from "./branches";
 import { branchResource } from "../lib/branch-policy";
@@ -51,6 +56,8 @@ import {
   workerDeviceBindings,
   workerPairingCodes,
   workerStatusNotifications,
+  monthlyStaffFinance,
+  branchFinanceMonths,
   type AuditEvent,
   type Order,
 } from "@workspace/db/schema";
@@ -873,26 +880,64 @@ router.get("/dashboard", async (req, res) => {
 const defaultManagementParameters = {
   ivaRate: 0.19,
   breakEvenNet: 6_760_211,
-  bonusFloorGross: 7_500_000,
+  bonusFloorGross: SALES_BONUS_GROSS_FLOOR,
   baseTargetGross: 8_500_000,
   highTargetGross: 10_000_000,
   workerBonusRate: 0.14,
   supervisorBonusRate: 0.14,
   employerFactor: 1.28,
-  worker1Salary: 600_000,
-  worker2Salary: 600_000,
-  supervisorSalary: 700_000,
+  worker1Salary: 553_000,
+  worker2Salary: 553_000,
+  supervisorSalary: 650_000,
   noComplaintsBonus: 15_000,
   attendanceBonus: 15_000,
+  rentUfAmount: 28.56,
+  rentUfValueClp: 40_266,
+  rentTier1Net: 6_000_000,
+  rentTier2Net: 8_000_000,
+  rentRateTier1: 0,
+  rentRateTier2: 0.05,
+  rentRateTier3: 0.08,
+  variableSuppliesRate: 0.08,
+  managementCost: 1_875_000,
+  commonExpenses: 200_000,
+  suppliesCost: 500_000,
+  electricityCost: 150_000,
 };
 
-router.get("/reports/management", async (req, res) => {
+router.get("/reports/management", async (req, res): Promise<void> => {
   const admin = await requireAdmin(req, res);
   if (!admin) return;
-  const [settings] = await db.select().from(managementSettings).limit(1);
-  const parameters = { ...defaultManagementParameters, ...(settings?.parameters ?? {}) };
-  const allOrders = await db.select().from(orders).orderBy(desc(orders.createdAt));
-  const monthKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit" }).format(new Date());
+  const query = GetManagementReportQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: "El mes o la sucursal del reporte no son válidos" });
+    return;
+  }
+  res.set("Cache-Control", "no-store");
+  const branchId = query.data.branchId ?? requestBranchIds.get(req) ?? 1;
+  const monthKey = query.data.month ?? new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Santiago", year: "numeric", month: "2-digit",
+  }).format(new Date());
+  const [branch, settings, financePeriod] = await Promise.all([
+    db.select().from(branches).where(eq(branches.id, branchId)).limit(1).then((rows) => rows[0]),
+    db.select().from(managementSettings).limit(1).then((rows) => rows[0]),
+    db.select().from(branchFinanceMonths).where(and(
+      eq(branchFinanceMonths.branchId, branchId), eq(branchFinanceMonths.month, monthKey),
+    )).limit(1).then((rows) => rows[0]),
+  ]);
+  if (!branch) {
+    res.status(404).json({ error: "Sucursal no encontrada" });
+    return;
+  }
+  const parameters = {
+    ...defaultManagementParameters,
+    ...(settings?.parameters ?? {}),
+    // The approved sales bonus floor supersedes the older value in uploaded workbooks.
+    bonusFloorGross: SALES_BONUS_GROSS_FLOOR,
+  };
+  const allOrders = await db.select().from(orders)
+    .where(eq(orders.branchId, branchId))
+    .orderBy(desc(orders.createdAt));
   const monthly = allOrders.filter((order) =>
     new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit" }).format(order.createdAt) === monthKey
   );
@@ -901,8 +946,105 @@ router.get("/reports/management", async (req, res) => {
   const net = Math.round(gross / (1 + parameters.ivaRate));
   const estimated = monthly.filter((order) => order.estimatedMinutes != null && order.serviceStartedAt && order.serviceFinishedAt);
   const durations = estimated.map((order) => Math.max(0, Math.round((order.serviceFinishedAt!.getTime() - order.serviceStartedAt!.getTime()) / 60_000)));
-  const bonusExcessNet = Math.max(0, net - Math.round(parameters.bonusFloorGross / (1 + parameters.ivaRate)));
-  const bonusEach = Math.round(bonusExcessNet * parameters.workerBonusRate / parameters.employerFactor);
+  const bonusCalculation = calculateMonthlySalesBonus(
+    gross, net, parameters.ivaRate, parameters.workerBonusRate, parameters.employerFactor,
+  );
+  const bonusExcessNet = bonusCalculation.netExcess;
+  const bonusEach = bonusCalculation.liquidPerEligiblePerson;
+  const [assignments, allStaffFinanceRows, clerkUsers] = await Promise.all([
+    db.select().from(staffBranchAssignments),
+    db.select().from(monthlyStaffFinance).where(eq(monthlyStaffFinance.branchId, branchId))
+      .orderBy(desc(monthlyStaffFinance.month)),
+    (async () => {
+      const users: Awaited<ReturnType<typeof clerkClient.users.getUserList>>["data"] = [];
+      for (let offset = 0; ; offset += 100) {
+        const page = await clerkClient.users.getUserList({ limit: 100, offset });
+        users.push(...page.data);
+        if (offset + page.data.length >= page.totalCount || page.data.length === 0) break;
+      }
+      return users;
+    })(),
+  ]);
+  const savedStaff = allStaffFinanceRows.filter((staff) => staff.month === monthKey);
+  const branchByEmail = new Map(assignments.map((assignment) => [assignment.email.toLowerCase(), assignment.branchId]));
+  const savedByUserId = new Map(savedStaff.map((staff) => [staff.userId, staff]));
+  const latestSalaryByUserId = new Map<string, number>();
+  for (const previous of allStaffFinanceRows) {
+    if (previous.month <= monthKey && !latestSalaryByUserId.has(previous.userId)) {
+      latestSalaryByUserId.set(previous.userId, previous.baseSalary);
+    }
+  }
+  const eligibleUsers = clerkUsers.filter((user) => {
+    const role = user.publicMetadata.role;
+    const email = primaryEmail(user).toLowerCase();
+    return !user.banned && (role === "OPERADOR" || role === "SUPERVISOR") &&
+      branchByEmail.get(email) === branchId;
+  });
+  const eligibleUserIds = new Set(eligibleUsers.map((user) => user.id));
+  const savedRows = savedStaff.filter((staff) => !eligibleUserIds.has(staff.userId));
+  const defaultOperatorSalary = Math.round((parameters.worker1Salary + parameters.worker2Salary) / 2);
+  const staff = [...eligibleUsers.map((user) => {
+    const role = user.publicMetadata.role as "OPERADOR" | "SUPERVISOR";
+    const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ") || primaryEmail(user);
+    const saved = savedByUserId.get(user.id);
+    return {
+      userId: user.id,
+      displayName: saved?.displayName ?? displayName,
+      role: saved?.role === "SUPERVISOR" || saved?.role === "OPERADOR" ? saved.role : role,
+      baseSalary: saved?.baseSalary ?? latestSalaryByUserId.get(user.id) ??
+        (role === "SUPERVISOR" ? parameters.supervisorSalary : defaultOperatorSalary),
+      absences: saved?.absences ?? 0,
+      complaints: saved?.complaints ?? 0,
+      reviewed: saved?.reviewed ?? false,
+    };
+  }), ...savedRows.map((saved) => ({
+    userId: saved.userId,
+    displayName: saved.displayName,
+    role: saved.role === "SUPERVISOR" ? "SUPERVISOR" as const : "OPERADOR" as const,
+    baseSalary: saved.baseSalary,
+    absences: saved.absences,
+    complaints: saved.complaints,
+    reviewed: saved.reviewed,
+  }))].map((person) => {
+    const salesBonusRate = person.role === "SUPERVISOR" ? parameters.supervisorBonusRate : parameters.workerBonusRate;
+    const salesBonus = calculateMonthlySalesBonus(
+      gross, net, parameters.ivaRate, salesBonusRate, parameters.employerFactor,
+    ).liquidPerEligiblePerson;
+    const attendanceBonus = person.reviewed && person.absences === 0 ? parameters.attendanceBonus : 0;
+    const noComplaintsBonus = person.reviewed && person.complaints === 0 ? parameters.noComplaintsBonus : 0;
+    const totalLiquid = person.baseSalary + salesBonus + attendanceBonus + noComplaintsBonus;
+    return {
+      ...person, salesBonus, attendanceBonus, noComplaintsBonus, totalLiquid,
+      companyCost: Math.round(totalLiquid * parameters.employerFactor),
+    };
+  });
+  const rentEnabled = financePeriod?.rentEnabled ?? false;
+  const ufValueClp = financePeriod?.ufValueClp ?? parameters.rentUfValueClp;
+  const managementCost = financePeriod?.managementCost ?? parameters.managementCost;
+  const commonExpenses = financePeriod?.commonExpenses ?? parameters.commonExpenses;
+  const suppliesCost = financePeriod?.suppliesCost ?? parameters.suppliesCost;
+  const electricityCost = financePeriod?.electricityCost ?? parameters.electricityCost;
+  const rentBase = rentEnabled ? Math.round(parameters.rentUfAmount * ufValueClp) : 0;
+  const rentVariableRate = rentEnabled ? calculateVariableRentRate(net) : 0;
+  const rentVariable = rentEnabled ? Math.round(net * rentVariableRate) : 0;
+  const rentTotal = rentBase + rentVariable;
+  const variableSuppliesCost = Math.round(bonusExcessNet * parameters.variableSuppliesRate);
+  const payrollBaseLiquid = staff.reduce((sum, person) => sum + person.baseSalary, 0);
+  const payrollBonusesLiquid = staff.reduce((sum, person) =>
+    sum + person.salesBonus + person.attendanceBonus + person.noComplaintsBonus, 0);
+  const payrollCompanyCost = staff.reduce((sum, person) => sum + person.companyCost, 0);
+  const otherFixedCosts = managementCost + commonExpenses + suppliesCost + electricityCost;
+  const fixedPayrollCost = staff.reduce((sum, person) => sum + Math.round(person.baseSalary * parameters.employerFactor), 0);
+  const fixedQualityBonusCost = staff.length *
+    (parameters.attendanceBonus + parameters.noComplaintsBonus) * parameters.employerFactor;
+  const breakEvenBase = fixedPayrollCost + fixedQualityBonusCost + rentBase + otherFixedCosts;
+  const breakEvenNoVariableRent = breakEvenBase;
+  const breakEvenWithFivePercentRent = Math.round(breakEvenBase / (1 - parameters.rentRateTier2));
+  const breakEvenNet = !rentEnabled || breakEvenNoVariableRent < parameters.rentTier1Net
+    ? breakEvenNoVariableRent
+    : breakEvenWithFivePercentRent <= parameters.rentTier2Net
+      ? breakEvenWithFivePercentRent
+      : Math.round(breakEvenBase / (1 - parameters.rentRateTier3));
   const rows = monthly.map((order) => ({
     date: order.createdAt.toISOString(),
     order: orderBarcode(order.id),
@@ -921,16 +1063,18 @@ router.get("/reports/management", async (req, res) => {
     workerCount: order.workerCount,
     paymentMethod: order.paymentMethod,
   }));
-  res.json({
+  res.json(GetManagementReportResponse.parse({
     month: monthKey,
+    branchId,
+    branchName: branch.name,
     metrics: {
       gross, net, vat: gross - net,
       discounts: paid.reduce((sum, order) => sum + order.discountAmount, 0),
       listSales: paid.reduce((sum, order) => sum + (order.subtotal ?? order.price + order.discountAmount), 0),
       orders: paid.length,
       averageTicket: paid.length ? Math.round(gross / paid.length) : 0,
-      breakEvenNet: parameters.breakEvenNet,
-      breakEvenProgress: parameters.breakEvenNet ? net / parameters.breakEvenNet : 0,
+      breakEvenNet,
+      breakEvenProgress: breakEvenNet ? net / breakEvenNet : 0,
       bonusFloorGross: parameters.bonusFloorGross,
       bonusFloorProgress: parameters.bonusFloorGross ? gross / parameters.bonusFloorGross : 0,
       baseTargetGross: parameters.baseTargetGross,
@@ -944,9 +1088,121 @@ router.get("/reports/management", async (req, res) => {
         return duration <= order.estimatedMinutes!;
       }).length,
     },
-    parameters,
+    parameters: { ...parameters, breakEvenNet },
     rows,
-  });
+    staff,
+    finance: {
+      rentEnabled, ufValueClp, rentBase, rentVariableRate, rentVariable, rentTotal,
+      payrollBaseLiquid, payrollBonusesLiquid, payrollCompanyCost, otherFixedCosts,
+      managementCost, commonExpenses, suppliesCost, electricityCost, variableSuppliesCost,
+      estimatedOperatingResult: net - rentTotal - payrollCompanyCost - otherFixedCosts - variableSuppliesCost,
+    },
+  }));
+});
+
+router.put("/reports/monthly-staff", async (req, res): Promise<void> => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const input = SaveMonthlyStaffFinanceBody.safeParse(req.body);
+  if (!input.success) {
+    res.status(400).json({ error: input.error.message });
+    return;
+  }
+  if (new Set(input.data.staff.map((person) => person.userId)).size !== input.data.staff.length) {
+    res.status(400).json({ error: "El colaborador aparece más de una vez en el control mensual" });
+    return;
+  }
+  const [branch] = await db.select().from(branches)
+    .where(eq(branches.id, input.data.branchId)).limit(1);
+  if (!branch) {
+    res.status(404).json({ error: "Sucursal no encontrada" });
+    return;
+  }
+  try {
+    const [assignments, users] = await Promise.all([
+      db.select().from(staffBranchAssignments),
+      Promise.all(input.data.staff.map(({ userId }) => clerkClient.users.getUser(userId))),
+    ]);
+    const branchByEmail = new Map(assignments.map((assignment) => [assignment.email.toLowerCase(), assignment.branchId]));
+    const staffById = new Map(users.map((user) => [user.id, user]));
+    for (const row of input.data.staff) {
+      const user = staffById.get(row.userId);
+      if (!user || user.banned) {
+        res.status(400).json({ error: "El equipo cambió; actualiza el reporte antes de guardar" });
+        return;
+      }
+      const role = user.publicMetadata.role;
+      const email = primaryEmail(user).toLowerCase();
+      if ((role !== "OPERADOR" && role !== "SUPERVISOR") || branchByEmail.get(email) !== input.data.branchId) {
+        res.status(400).json({ error: "Solo puedes registrar trabajadores y supervisores activos de esta sucursal" });
+        return;
+      }
+    }
+    await db.transaction(async (tx) => {
+      await tx.insert(branchFinanceMonths).values({
+        branchId: input.data.branchId,
+        month: input.data.month,
+        ufValueClp: input.data.ufValueClp,
+        rentEnabled: input.data.rentEnabled,
+        managementCost: input.data.managementCost,
+        commonExpenses: input.data.commonExpenses,
+        suppliesCost: input.data.suppliesCost,
+        electricityCost: input.data.electricityCost,
+        updatedBy: admin.userId,
+      }).onConflictDoUpdate({
+        target: [branchFinanceMonths.branchId, branchFinanceMonths.month],
+        set: {
+          ufValueClp: input.data.ufValueClp,
+          rentEnabled: input.data.rentEnabled,
+          managementCost: input.data.managementCost,
+          commonExpenses: input.data.commonExpenses,
+          suppliesCost: input.data.suppliesCost,
+          electricityCost: input.data.electricityCost,
+          updatedBy: admin.userId,
+          updatedAt: new Date(),
+        },
+      });
+      for (const row of input.data.staff) {
+        const user = staffById.get(row.userId)!;
+        const role = user.publicMetadata.role as "OPERADOR" | "SUPERVISOR";
+        const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ") || primaryEmail(user);
+        await tx.insert(monthlyStaffFinance).values({
+          branchId: input.data.branchId,
+          month: input.data.month,
+          userId: row.userId,
+          displayName,
+          role,
+          baseSalary: row.baseSalary,
+          absences: row.absences,
+          complaints: row.complaints,
+          reviewed: row.reviewed,
+          updatedBy: admin.userId,
+        }).onConflictDoUpdate({
+          target: [monthlyStaffFinance.branchId, monthlyStaffFinance.month, monthlyStaffFinance.userId],
+          set: {
+            displayName,
+            role,
+            baseSalary: row.baseSalary,
+            absences: row.absences,
+            complaints: row.complaints,
+            reviewed: row.reviewed,
+            updatedBy: admin.userId,
+            updatedAt: new Date(),
+          },
+        });
+      }
+    });
+    await addAudit(admin.userId, "CONTROL_MENSUAL_ACTUALIZADO",
+      `Control mensual de ${branch.name} para ${input.data.month}: ${input.data.staff.length} personas`);
+    res.json(SaveMonthlyStaffFinanceResponse.parse({
+      branchId: input.data.branchId,
+      month: input.data.month,
+      savedStaff: input.data.staff.length,
+    }));
+  } catch (error) {
+    req.log.error({ err: error }, "Could not save monthly staff finance inputs");
+    res.status(503).json({ error: "No se pudo guardar el control mensual" });
+  }
 });
 
 router.put("/reports/import", async (req, res) => {
@@ -979,6 +1235,8 @@ router.put("/reports/import", async (req, res) => {
     }
     parameters[key] = value;
   }
+  // The owner confirmed that $8,000,000 gross supersedes the workbook's old $7,500,000 floor.
+  parameters.bonusFloorGross = 8_000_000;
   const salesToImport = Array.isArray(body.sales) ? body.sales as Array<Record<string, unknown>> : [];
   if (salesToImport.length > 1_000) {
     res.status(400).json({ error: "El archivo supera el límite de 1.000 ventas por importación" });

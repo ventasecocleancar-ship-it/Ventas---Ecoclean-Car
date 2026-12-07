@@ -5,13 +5,19 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ManagementReportFinance } from './managementReportFinance';
 import type { ManagementReportMetrics } from './managementReportMetrics';
 import type { ManagementReportParameters } from './managementReportParameters';
 import type { ManagementReportRowsItem } from './managementReportRowsItem';
+import type { ManagementReportStaffItem } from './managementReportStaffItem';
 
 export interface ManagementReport {
   month: string;
+  branchId: number;
+  branchName: string;
   metrics: ManagementReportMetrics;
+  finance: ManagementReportFinance;
+  staff: ManagementReportStaffItem[];
   parameters: ManagementReportParameters;
   rows: ManagementReportRowsItem[];
 }

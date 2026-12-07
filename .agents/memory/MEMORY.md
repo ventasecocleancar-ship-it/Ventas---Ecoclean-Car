@@ -6,3 +6,4 @@
 - [EcoClean operational shifts](ecoclean-operational-shifts.md) — keep individual and branch shift closure separate from cash, and never auto-finish active work.
 - [Worker invitation access](ecoclean-invitation-access.md) — verify the accepted invitation and actual account role; a signed-in worker may have a missing role, not the wrong session.
 - [Sales bonus threshold](ecoclean-sales-bonus.md) — the first sales bonus activates at CLP $8,000,000 gross monthly sales, replacing the workbook's outdated $7,500,000 floor.
+- [EcoClean base salaries](ecoclean-base-salaries.md) — operators 1 and 2 have CLP $553,000 liquid base; the supervisor has $650,000, with bonuses added separately.

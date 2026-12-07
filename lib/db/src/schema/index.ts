@@ -19,3 +19,4 @@
 
 export * from "./ecoclean";
 export * from "./workforce";
+export * from "./financial";

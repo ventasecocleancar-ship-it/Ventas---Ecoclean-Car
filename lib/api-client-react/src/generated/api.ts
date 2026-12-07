@@ -31,12 +31,15 @@ import type {
   CurrentUser,
   CustomerOrderStatus,
   Dashboard,
+  GetManagementReportParams,
   GetOrdersParams,
   GetWorkforceParams,
   HealthStatus,
   ImportManagementWorkbook200,
   ManagementReport,
   ManagementWorkbookImport,
+  MonthlyStaffFinanceInput,
+  MonthlyStaffFinanceSaved,
   NotificationSettings,
   NotificationSettingsInput,
   OperationalShift,
@@ -248,20 +251,27 @@ export function useGetDashboard<TData = Awaited<ReturnType<typeof getDashboard>>
 
 
 
-export const getGetManagementReportUrl = () => {
+export const getGetManagementReportUrl = (params?: GetManagementReportParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/reports/management`
+  return stringifiedParams.length > 0 ? `/api/reports/management?${stringifiedParams}` : `/api/reports/management`
 }
 
 /**
  * @summary Get administrator-only monthly financial and timing report
  */
-export const getManagementReport = async ( options?: Parameters<typeof customFetch>[1]): Promise<ManagementReport> => {
+export const getManagementReport = async (params?: GetManagementReportParams, options?: Parameters<typeof customFetch>[1]): Promise<ManagementReport> => {
 
-  return customFetch<ManagementReport>(getGetManagementReportUrl(),
+  return customFetch<ManagementReport>(getGetManagementReportUrl(params),
   {
     ...options,
     method: 'GET'
@@ -274,23 +284,23 @@ export const getManagementReport = async ( options?: Parameters<typeof customFet
 
 
 
-export const getGetManagementReportQueryKey = () => {
+export const getGetManagementReportQueryKey = (params?: GetManagementReportParams,) => {
     return [
-    `/api/reports/management`
+    `/api/reports/management`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetManagementReportQueryOptions = <TData = Awaited<ReturnType<typeof getManagementReport>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getManagementReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetManagementReportQueryOptions = <TData = Awaited<ReturnType<typeof getManagementReport>>, TError = ErrorType<void>>(params?: GetManagementReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getManagementReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetManagementReportQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetManagementReportQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getManagementReport>>> = ({ signal }) => getManagementReport({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getManagementReport>>> = ({ signal }) => getManagementReport(params, { signal, ...requestOptions });
 
 
 
@@ -308,11 +318,11 @@ export type GetManagementReportQueryError = ErrorType<void>
  */
 
 export function useGetManagementReport<TData = Awaited<ReturnType<typeof getManagementReport>>, TError = ErrorType<void>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getManagementReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: GetManagementReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getManagementReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetManagementReportQueryOptions(options)
+  const queryOptions = getGetManagementReportQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -324,6 +334,94 @@ export function useGetManagementReport<TData = Awaited<ReturnType<typeof getMana
 
 
 
+
+export const getSaveMonthlyStaffFinanceUrl = () => {
+
+
+
+
+  return `/api/reports/monthly-staff`
+}
+
+/**
+ * @summary Save administrator-reviewed salary, attendance, complaint, and rent inputs
+ */
+export const saveMonthlyStaffFinance = async (monthlyStaffFinanceInput: MonthlyStaffFinanceInput, options?: Parameters<typeof customFetch>[1]): Promise<MonthlyStaffFinanceSaved> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MonthlyStaffFinanceSaved>(getSaveMonthlyStaffFinanceUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(monthlyStaffFinanceInput)
+  }
+);}
+
+
+
+
+
+export const getSaveMonthlyStaffFinanceMutationKey = () => ['saveMonthlyStaffFinance'] as const;
+
+export const getSaveMonthlyStaffFinanceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMonthlyStaffFinance>>, TError,SaveMonthlyStaffFinanceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveMonthlyStaffFinance>>, TError,SaveMonthlyStaffFinanceMutationVariables, TContext> => {
+
+const mutationKey = getSaveMonthlyStaffFinanceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveMonthlyStaffFinance>>, SaveMonthlyStaffFinanceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveMonthlyStaffFinance(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveMonthlyStaffFinanceMutationResult = NonNullable<Awaited<ReturnType<typeof saveMonthlyStaffFinance>>>
+    export type SaveMonthlyStaffFinanceMutationBody = BodyType<MonthlyStaffFinanceInput>
+    export type SaveMonthlyStaffFinanceMutationError = ErrorType<void>
+    export type SaveMonthlyStaffFinanceMutationVariables = {data: BodyType<MonthlyStaffFinanceInput>}
+
+    /**
+ * @summary Save administrator-reviewed salary, attendance, complaint, and rent inputs
+ */
+export const useSaveMonthlyStaffFinance = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMonthlyStaffFinance>>, TError,SaveMonthlyStaffFinanceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveMonthlyStaffFinance>>,
+        TError,
+        SaveMonthlyStaffFinanceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveMonthlyStaffFinanceMutationOptions(options));
+    }
 
 export const getImportManagementWorkbookUrl = () => {
 

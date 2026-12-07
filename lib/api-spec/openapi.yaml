@@ -55,13 +55,44 @@ paths:
       operationId: getManagementReport
       tags: [dashboard]
       summary: Get administrator-only monthly financial and timing report
+      parameters:
+        - name: branchId
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1 }
+        - name: month
+          in: query
+          required: false
+          schema: { type: string, pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }
       responses:
         "200":
-          description: Monthly metrics and exportable sales rows
+          description: Branch-specific monthly sales, rent, payroll and exportable sales rows
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ManagementReport"
+        "403":
+          description: Administrator access required
+  /reports/monthly-staff:
+    put:
+      operationId: saveMonthlyStaffFinance
+      tags: [dashboard]
+      summary: Save administrator-reviewed salary, attendance, complaint, and rent inputs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MonthlyStaffFinanceInput"
+      responses:
+        "200":
+          description: Monthly branch inputs saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyStaffFinanceSaved"
+        "400":
+          description: Invalid monthly finance inputs
         "403":
           description: Administrator access required
   /reports/import:
@@ -1339,9 +1370,11 @@ components:
             $ref: "#/components/schemas/AuditEvent"
     ManagementReport:
       type: object
-      required: [month, metrics, parameters, rows]
+      required: [month, branchId, branchName, metrics, parameters, rows, staff, finance]
       properties:
         month: { type: string }
+        branchId: { type: integer }
+        branchName: { type: string }
         metrics:
           type: object
           required: [gross, net, vat, discounts, listSales, orders, averageTicket, breakEvenNet, breakEvenProgress, bonusFloorGross, bonusFloorProgress, baseTargetGross, highTargetGross, bonusEach, supervisorBonusEach, estimatedOrders, averageMinutes, onTimeOrders]
@@ -1364,6 +1397,44 @@ components:
             estimatedOrders: { type: integer }
             averageMinutes: { type: integer }
             onTimeOrders: { type: integer }
+        finance:
+          type: object
+          required: [rentEnabled, ufValueClp, rentBase, rentVariableRate, rentVariable, rentTotal, payrollBaseLiquid, payrollBonusesLiquid, payrollCompanyCost, managementCost, commonExpenses, suppliesCost, electricityCost, variableSuppliesCost, otherFixedCosts, estimatedOperatingResult]
+          properties:
+            rentEnabled: { type: boolean }
+            ufValueClp: { type: integer }
+            rentBase: { type: integer }
+            rentVariableRate: { type: number }
+            rentVariable: { type: integer }
+            rentTotal: { type: integer }
+            payrollBaseLiquid: { type: integer }
+            payrollBonusesLiquid: { type: integer }
+            payrollCompanyCost: { type: integer }
+            managementCost: { type: integer }
+            commonExpenses: { type: integer }
+            suppliesCost: { type: integer }
+            electricityCost: { type: integer }
+            variableSuppliesCost: { type: integer }
+            otherFixedCosts: { type: integer }
+            estimatedOperatingResult: { type: integer }
+        staff:
+          type: array
+          items:
+            type: object
+            required: [userId, displayName, role, baseSalary, absences, complaints, reviewed, salesBonus, attendanceBonus, noComplaintsBonus, totalLiquid, companyCost]
+            properties:
+              userId: { type: string }
+              displayName: { type: string }
+              role: { type: string, enum: [OPERADOR, SUPERVISOR] }
+              baseSalary: { type: integer }
+              absences: { type: integer }
+              complaints: { type: integer }
+              reviewed: { type: boolean }
+              salesBonus: { type: integer }
+              attendanceBonus: { type: integer }
+              noComplaintsBonus: { type: integer }
+              totalLiquid: { type: integer }
+              companyCost: { type: integer }
         parameters:
           type: object
           additionalProperties: { type: number }
@@ -1373,6 +1444,37 @@ components:
             type: object
             additionalProperties:
               type: [string, number, "null"]
+    MonthlyStaffFinanceInput:
+      type: object
+      required: [branchId, month, ufValueClp, rentEnabled, managementCost, commonExpenses, suppliesCost, electricityCost, staff]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        month: { type: string, pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }
+        ufValueClp: { type: integer, minimum: 1 }
+        rentEnabled: { type: boolean }
+        managementCost: { type: integer, minimum: 0, maximum: 100000000 }
+        commonExpenses: { type: integer, minimum: 0, maximum: 100000000 }
+        suppliesCost: { type: integer, minimum: 0, maximum: 100000000 }
+        electricityCost: { type: integer, minimum: 0, maximum: 100000000 }
+        staff:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [userId, baseSalary, absences, complaints, reviewed]
+            properties:
+              userId: { type: string, minLength: 1 }
+              baseSalary: { type: integer, minimum: 0, maximum: 100000000 }
+              absences: { type: integer, minimum: 0, maximum: 100 }
+              complaints: { type: integer, minimum: 0, maximum: 1000 }
+              reviewed: { type: boolean }
+    MonthlyStaffFinanceSaved:
+      type: object
+      required: [branchId, month, savedStaff]
+      properties:
+        branchId: { type: integer }
+        month: { type: string }
+        savedStaff: { type: integer }
     ManagementWorkbookImport:
       type: object
       required: [services, parameters]

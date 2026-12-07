@@ -53,7 +53,7 @@ Software de ventas, operación y control de caja para una empresa de lavado de a
 - Role framing for administrator and branch supervisor, with Clerk-ready sign-in pages.
 - Administrator-controlled collaborator invitations and account removal through the settings surface.
 - Supervisor-operated worker invitations, one-tablet pairing, service timers and customer progress email notifications.
-- Administrator-only monthly sales, discount, IVA, targets, break-even, bonus estimates, and service-time analysis with Excel import/export.
+- Administrator-only monthly, per-branch financial control with sales, payroll, attendance, complaints, bonuses, rent, operating costs, break-even estimates, and Excel import/export.
 
 ## User preferences
 
