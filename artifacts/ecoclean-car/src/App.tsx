@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ClerkProvider, Show, SignIn, SignUp, useAuth, useClerk, useUser } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
@@ -907,6 +907,10 @@ function ServicesPage() {
   });
   const [form, setForm] = useState(emptyForm);
   const [notice, setNotice] = useState('');
+  const editFormRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) editFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [open, editingId]);
   const closeForm = () => {
     setOpen(false);
     setEditingId(null);
@@ -1024,9 +1028,10 @@ function ServicesPage() {
     <p data-testid="status-service-sync" className="mb-4 text-xs text-[#668279]">Los tiempos guardados por ADMIN se actualizan automáticamente aquí cada 5 segundos. <button type="button" data-testid="button-refresh-services" className="font-bold underline" disabled={query.isFetching} onClick={() => query.refetch()}>{query.isFetching ? 'Actualizando…' : 'Actualizar ahora'}</button></p>
     {query.isError && <div role="alert" className="mb-4 rounded-xl border border-[#e8c7bc] bg-[#fff1eb] p-4 text-sm">No se pudieron cargar los servicios. Usa “Actualizar ahora” para reintentar.</div>}
     {notice && <div data-testid="status-service-notice" className="mb-5 rounded-xl border border-[#bcd9c8] bg-[#e4f1e8] px-4 py-3 text-xs font-semibold text-[#2d765e]">{notice}</div>}
-    {open && canManageServices && <Card className="mb-5 border-[#bdd7c6] bg-[#eef6ef]">
+    {open && canManageServices && <div ref={editFormRef} data-testid="service-edit-form" className="mb-5 scroll-mt-6">
+      <Card className="border-[#bdd7c6] bg-[#eef6ef]">
       <CardHeader className="flex-row items-center justify-between space-y-0">
-        <div><CardTitle className="display-font text-lg text-[#173a32]">{editingId !== null ? 'Editar servicio' : 'Nuevo servicio'}</CardTitle><p className="text-xs text-[#668279]">Los cambios de catálogo no modifican órdenes ya registradas.</p></div>
+        <div><CardTitle className="display-font text-lg text-[#173a32]">{editingId !== null ? `Editar precios · ${services.find(service => service.id === editingId)?.name ?? 'servicio'}` : 'Nuevo servicio'}</CardTitle><p className="text-xs text-[#668279]">{editingId !== null ? 'Cambia los precios de los tamaños y pulsa “Guardar cambios”. Las órdenes anteriores conservan sus valores.' : 'Los cambios de catálogo no modifican órdenes ya registradas.'}</p></div>
         <button type="button" data-testid="button-close-service-form" onClick={closeForm} aria-label="Cerrar formulario"><X size={18} className="text-[#668279]" /></button>
       </CardHeader>
       <CardContent>
@@ -1041,12 +1046,13 @@ function ServicesPage() {
               { key: 'priceSmall' as const, label: 'Pequeño' },
               { key: 'priceMedium' as const, label: 'Mediano' },
               { key: 'priceLarge' as const, label: 'Grande' },
-            ].map(size => <div key={size.key}><Label htmlFor={`service-${size.key}`}>{size.label}</Label><Input id={`service-${size.key}`} data-testid={`input-service-${size.key}`} type="number" min="0" step="1" value={form[size.key]} onChange={e => setForm({ ...form, [size.key]: e.target.value })} required className="mt-2 bg-[#fbf8ef]" placeholder="0" /></div>)}
+            ].map(size => <div key={size.key}><Label htmlFor={`service-${size.key}`}>{size.label}</Label><Input id={`service-${size.key}`} data-testid={`input-service-${size.key}`} type="number" min="0" step="1" value={form[size.key]} onChange={e => setForm({ ...form, [size.key]: e.target.value })} required autoFocus={editingId !== null && size.key === 'priceSmall'} className="mt-2 bg-[#fbf8ef]" placeholder="0" /></div>)}
           </fieldset>
           <div className="flex gap-3 md:col-span-2"><Button type="submit" data-testid="button-save-service" disabled={saving} className="h-10 rounded-xl bg-[#1e6b58] font-bold text-white">{saving ? 'Guardando…' : editingId !== null ? 'Guardar cambios' : 'Agregar servicio'}</Button><Button type="button" variant="outline" onClick={closeForm} className="h-10 rounded-xl border-[#ccd9d1] font-bold text-[#285c4d]">Cancelar</Button></div>
         </form>
       </CardContent>
-    </Card>}
+      </Card>
+    </div>}
     {categories.map(category => {
       const group = services.filter(service => service.category === category);
       if (!group.length) return null;
