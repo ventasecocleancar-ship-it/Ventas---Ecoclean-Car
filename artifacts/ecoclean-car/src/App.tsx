@@ -115,15 +115,16 @@ const statusMeta: Record<string, { label: string; tone: string; dot: string }> =
 const statusOrder = [OrderStatus.INGRESADO, OrderStatus.EN_SERVICIO, OrderStatus.LISTO, OrderStatus.PENDIENTE_DE_PAGO, OrderStatus.PAGADO, OrderStatus.ENTREGADO];
 const money = (value = 0) => new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(value);
 const servicePrice = (service: Service, size: typeof VehicleSize[keyof typeof VehicleSize]) => size === VehicleSize.PEQUENO ? service.priceSmall : size === VehicleSize.GRANDE ? service.priceLarge : service.priceMedium;
+const serviceEstimate = (service: Service, size: typeof VehicleSize[keyof typeof VehicleSize]) => size === VehicleSize.PEQUENO ? service.estimatedMinutesSmall : size === VehicleSize.GRANDE ? service.estimatedMinutesLarge : service.estimatedMinutesMedium;
 const serviceCategoryLabel = (category: string) => category === ServiceCategory.LAVADO ? 'Lavados' : category === ServiceCategory.ADICIONAL ? 'Adicionales' : category === ServiceCategory.ESPECIALIZADO ? 'Especializados' : 'Otros servicios';
 const vehicleSizeLabel = (size: string) => size === VehicleSize.PEQUENO ? 'Pequeño' : size === VehicleSize.GRANDE ? 'Grande' : 'Mediano';
 const shortDate = (value: string) => new Intl.DateTimeFormat('es-CL', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 const todayLabel = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
 const demoServices: Service[] = [
-  { id: 1, name: 'Lavado eco exterior', description: 'Lavado de bajo consumo con secado manual.', category: ServiceCategory.LAVADO, price: 8900, priceSmall: 8900, priceMedium: 8900, priceLarge: 8900, estimatedMinutes: null, sortOrder: 0, active: true },
-  { id: 2, name: 'Interior + exterior', description: 'Limpieza profunda para volver a estrenar.', category: ServiceCategory.LAVADO, price: 14900, priceSmall: 14900, priceMedium: 14900, priceLarge: 14900, estimatedMinutes: null, sortOrder: 1, active: true },
-  { id: 3, name: 'Detalle premium', description: 'Terminación fina, llantas y protección.', category: ServiceCategory.ESPECIALIZADO, price: 24900, priceSmall: 24900, priceMedium: 24900, priceLarge: 24900, estimatedMinutes: null, sortOrder: 2, active: true },
+  { id: 1, name: 'Lavado eco exterior', description: 'Lavado de bajo consumo con secado manual.', category: ServiceCategory.LAVADO, price: 8900, priceSmall: 8900, priceMedium: 8900, priceLarge: 8900, estimatedMinutesSmall: null, estimatedMinutesMedium: null, estimatedMinutesLarge: null, sortOrder: 0, active: true },
+  { id: 2, name: 'Interior + exterior', description: 'Limpieza profunda para volver a estrenar.', category: ServiceCategory.LAVADO, price: 14900, priceSmall: 14900, priceMedium: 14900, priceLarge: 14900, estimatedMinutesSmall: null, estimatedMinutesMedium: null, estimatedMinutesLarge: null, sortOrder: 1, active: true },
+  { id: 3, name: 'Detalle premium', description: 'Terminación fina, llantas y protección.', category: ServiceCategory.ESPECIALIZADO, price: 24900, priceSmall: 24900, priceMedium: 24900, priceLarge: 24900, estimatedMinutesSmall: null, estimatedMinutesMedium: null, estimatedMinutesLarge: null, sortOrder: 2, active: true },
 ];
 const demoOrders: Order[] = [
   { id: 1, number: 'EC-1048', plate: 'KJ-PD-42', customer: 'Camila Rojas', phone: '+56 9 6218 4420', customerEmail: null, receiptEmailStatus: 'NO_ENVIADO', receiptSentAt: null, serviceId: 2, serviceName: 'Interior + exterior', estimatedMinutes: null, serviceStartedAt: null, estimatedFinishAt: null, serviceFinishedAt: null, actualDurationMinutes: null, workerCount: null, workerName: null, workerPartnerName: null, vehicleSize: VehicleSize.MEDIANO, subtotal: 14900, discountType: null, discountValue: null, discountAmount: 0, price: 14900, backupNotificationStatus: 'NO_CONFIGURADO', backupNotificationEmail: null, backupNotifiedAt: null, status: OrderStatus.PENDIENTE_DE_PAGO, createdAt: new Date(Date.now() - 38 * 60000).toISOString(), updatedAt: new Date(Date.now() - 8 * 60000).toISOString(), enteredBy: 'Martina Soto', lastActionBy: 'Diego M.', paymentMethod: null, barcode: 'EC10480001' },
@@ -497,8 +498,9 @@ function NewOrderPage() {
     .map(id => activeServices.find(service => service.id === id))
     .filter((service): service is Service => Boolean(service));
   const subtotal = selectedServices.reduce((sum, service) => sum + servicePrice(service, vehicleSize), 0);
-  const estimatedMinutes = selectedServices.length > 0 && selectedServices.every(service => service.estimatedMinutes !== null)
-    ? selectedServices.reduce((sum, service) => sum + (service.estimatedMinutes ?? 0), 0)
+  const serviceEstimates = selectedServices.map(service => serviceEstimate(service, vehicleSize));
+  const estimatedMinutes = selectedServices.length > 0 && serviceEstimates.every((minutes): minutes is number => minutes !== null)
+    ? serviceEstimates.reduce((sum, minutes) => sum + minutes, 0)
     : null;
   const overrideSubtotal = form.priceOverride.trim() ? Number(form.priceOverride) : null;
   const pricingSubtotal = overrideSubtotal !== null && Number.isFinite(overrideSubtotal)
@@ -620,7 +622,7 @@ function NewOrderPage() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-start justify-between gap-3"><span className="text-xs font-bold text-[#355d50]">{service.name}</span><span className="shrink-0 text-xs font-bold text-[#285c4d]">{money(servicePrice(service, vehicleSize))}</span></span>
                       {service.description && <span className="mt-1 block text-[10px] leading-4 text-[#789087]">{service.description}</span>}
-                      <span className={`mt-1 block text-[10px] font-semibold ${service.estimatedMinutes === null ? 'text-[#9b771c]' : 'text-[#668279]'}`}>{service.estimatedMinutes === null ? 'Tiempo por configurar' : `${service.estimatedMinutes} min estimados`}</span>
+                      <span className={`mt-1 block text-[10px] font-semibold ${serviceEstimate(service, vehicleSize) === null ? 'text-[#9b771c]' : 'text-[#668279]'}`}>{serviceEstimate(service, vehicleSize) === null ? `Tiempo por configurar para ${vehicleSizeLabel(vehicleSize).toLowerCase()}` : `${serviceEstimate(service, vehicleSize)} min estimados para ${vehicleSizeLabel(vehicleSize).toLowerCase()}`}</span>
                     </span>
                   </label>;
                 })}
@@ -906,7 +908,9 @@ function ServicesPage() {
     priceSmall: '',
     priceMedium: '',
     priceLarge: '',
-    estimatedMinutes: '',
+    estimatedMinutesSmall: '',
+    estimatedMinutesMedium: '',
+    estimatedMinutesLarge: '',
   });
   const [form, setForm] = useState(emptyForm);
   const [notice, setNotice] = useState('');
@@ -929,7 +933,9 @@ function ServicesPage() {
       priceSmall: String(service.priceSmall),
       priceMedium: String(service.priceMedium),
       priceLarge: String(service.priceLarge),
-      estimatedMinutes: service.estimatedMinutes === null ? '' : String(service.estimatedMinutes),
+      estimatedMinutesSmall: service.estimatedMinutesSmall?.toString() ?? '',
+      estimatedMinutesMedium: service.estimatedMinutesMedium?.toString() ?? '',
+      estimatedMinutesLarge: service.estimatedMinutesLarge?.toString() ?? '',
     });
     setOpen(true);
   };
@@ -942,9 +948,13 @@ function ServicesPage() {
     event.preventDefault();
     if (!canManageServices) return;
     setNotice('');
-    const estimatedMinutes = form.estimatedMinutes.trim() ? Number(form.estimatedMinutes) : null;
-    if (estimatedMinutes !== null && (!Number.isSafeInteger(estimatedMinutes) || estimatedMinutes < 1 || estimatedMinutes > 1440)) {
-      setNotice('El tiempo estimado debe ser un número entero entre 1 y 1.440 minutos.');
+    const estimatedTimes = {
+      estimatedMinutesSmall: form.estimatedMinutesSmall.trim() ? Number(form.estimatedMinutesSmall) : null,
+      estimatedMinutesMedium: form.estimatedMinutesMedium.trim() ? Number(form.estimatedMinutesMedium) : null,
+      estimatedMinutesLarge: form.estimatedMinutesLarge.trim() ? Number(form.estimatedMinutesLarge) : null,
+    };
+    if (Object.values(estimatedTimes).some(minutes => minutes !== null && (!Number.isSafeInteger(minutes) || minutes < 1 || minutes > 1440))) {
+      setNotice('Cada tiempo debe ser un número entero entre 1 y 1.440 minutos.');
       return;
     }
     const prices = [form.priceSmall, form.priceMedium, form.priceLarge].map(Number);
@@ -959,16 +969,17 @@ function ServicesPage() {
       priceSmall: Number(form.priceSmall),
       priceMedium: Number(form.priceMedium),
       priceLarge: Number(form.priceLarge),
+      ...estimatedTimes,
     };
     if (editingId !== null) {
-      const data = { ...serviceFields, estimatedMinutes };
+      const data = serviceFields;
       updateService.mutate({ id: editingId, data }, {
         onSuccess: () => saveSuccess('Servicio y precios actualizados. Las órdenes anteriores mantienen sus valores.'),
         onError: error => setNotice(error instanceof Error ? `No pudimos guardar el servicio. Verifica que ingresaste como ADMIN. ${error.message}` : 'No pudimos guardar el servicio.'),
       });
       return;
     }
-    const data = { ...serviceFields, estimatedMinutes };
+    const data = serviceFields;
     create.mutate({ data }, {
       onSuccess: () => saveSuccess('Servicio agregado al catálogo.'),
       onError: () => setNotice('No pudimos guardar el servicio.'),
@@ -1045,7 +1056,15 @@ function ServicesPage() {
           <div><Label htmlFor="service-name">Nombre</Label><Input id="service-name" data-testid="input-service-name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required className="mt-2 bg-[#fbf8ef]" placeholder="Lavado de motor" /></div>
           <div><Label htmlFor="service-category">Categoría</Label><select id="service-category" data-testid="select-service-category" value={form.category} onChange={e => setForm({ ...form, category: e.target.value as typeof form.category })} className="mt-2 h-10 w-full rounded-md border border-[#d7ded5] bg-[#fbf8ef] px-3 text-sm text-[#355d50]">{categories.map(category => <option key={category} value={category}>{serviceCategoryLabel(category)}</option>)}</select></div>
           <div className="md:col-span-2"><Label htmlFor="service-description">Descripción</Label><Input id="service-description" data-testid="input-service-description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} className="mt-2 bg-[#fbf8ef]" placeholder="Qué incluye…" /></div>
-          <div className="md:col-span-2"><Label htmlFor="service-estimated-minutes">Tiempo estándar en minutos</Label><Input id="service-estimated-minutes" data-testid="input-service-estimated-minutes" type="number" min="1" max="1440" step="1" value={form.estimatedMinutes} onChange={e => setForm({ ...form, estimatedMinutes: e.target.value })} className="mt-2 max-w-xs bg-[#fbf8ef]" placeholder="Por configurar" /><p className="mt-1 text-[10px] text-[#789087]">Solo ADMIN puede modificarlo. Se aplica a órdenes nuevas y no cambia el historial.</p></div>
+          <fieldset className="grid gap-3 sm:grid-cols-3 md:col-span-2">
+            <legend className="mb-2 text-xs font-bold text-[#355d50]">Tiempo estándar para una persona (minutos)</legend>
+            {[
+              { key: 'estimatedMinutesSmall' as const, label: 'Vehículo pequeño' },
+              { key: 'estimatedMinutesMedium' as const, label: 'Vehículo mediano' },
+              { key: 'estimatedMinutesLarge' as const, label: 'Vehículo grande' },
+            ].map(size => <div key={size.key}><Label htmlFor={`service-${size.key}`}>{size.label}</Label><Input id={`service-${size.key}`} data-testid={`input-service-${size.key}`} type="number" min="1" max="1440" step="1" value={form[size.key]} onChange={e => setForm({ ...form, [size.key]: e.target.value })} className="mt-2 bg-[#fbf8ef]" placeholder="Por configurar" /></div>)}
+            <p className="text-[10px] text-[#789087] sm:col-span-3">Solo ADMIN puede modificarlos. Se aplican a órdenes nuevas según el tamaño del vehículo; las órdenes anteriores no cambian.</p>
+          </fieldset>
           <fieldset className="grid gap-3 sm:grid-cols-3 md:col-span-2">
             <legend className="mb-2 text-xs font-bold text-[#355d50]">Precios por tamaño de vehículo</legend>
             {[
@@ -1070,7 +1089,9 @@ function ServicesPage() {
                <div className="flex items-start justify-between"><div className="flex items-center gap-2"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e4efe9] text-[#2f9274]"><Droplets size={18} /></span>{canManageServices && <div className="flex gap-1"><Button type="button" data-testid={`button-move-service-up-${service.id}`} aria-label={`Mover ${service.name} arriba`} title="Mover arriba" disabled={reorderServices.isPending || index === 0} onClick={() => moveService(service.id, -1)} variant="outline" className="h-8 w-8 rounded-lg border-[#ccd9d1] p-0 text-[#285c4d]"><ArrowUp size={14} /></Button><Button type="button" data-testid={`button-move-service-down-${service.id}`} aria-label={`Mover ${service.name} abajo`} title="Mover abajo" disabled={reorderServices.isPending || index === group.length - 1} onClick={() => moveService(service.id, 1)} variant="outline" className="h-8 w-8 rounded-lg border-[#ccd9d1] p-0 text-[#285c4d]"><ArrowDown size={14} /></Button></div>}</div><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${service.active ? 'bg-[#e4efe9] text-[#2d765e]' : 'bg-[#eee9de] text-[#897e70]'}`}>{service.active ? 'Activo' : 'Pausado'}</span></div>
               <h3 data-testid={`text-service-name-${service.id}`} className="display-font mt-5 text-lg font-bold text-[#173a32]">{service.name}</h3>
               <p className="mt-2 min-h-10 text-xs leading-5 text-[#789087]">{service.description || 'Sin descripción.'}</p>
-              <div data-testid={`text-service-estimate-${service.id}`} className={`mt-3 inline-flex rounded-lg px-2.5 py-1.5 text-[10px] font-bold ${service.estimatedMinutes === null ? 'bg-[#fff0c9] text-[#906d19]' : 'bg-[#e4efe9] text-[#2d765e]'}`}>{service.estimatedMinutes === null ? 'Tiempo por configurar' : `${service.estimatedMinutes} min estimados`}</div>
+               <div data-testid={`text-service-estimate-${service.id}`} className="mt-3 grid grid-cols-3 gap-1">
+                 {[['Pequeño', service.estimatedMinutesSmall], ['Mediano', service.estimatedMinutesMedium], ['Grande', service.estimatedMinutesLarge]].map(([label, minutes]) => <div key={label} className="rounded-lg bg-[#f1f2eb] px-2 py-1.5"><p className="text-[9px] uppercase tracking-wide text-[#8aa097]">{label}</p><p className={`mt-0.5 text-[10px] font-bold ${minutes === null ? 'text-[#906d19]' : 'text-[#2d765e]'}`}>{minutes === null ? 'Por configurar' : `${minutes} min`}</p></div>)}
+               </div>
               {canManageServices && <div className="mt-3" data-testid={`editor-service-time-${service.id}`}><ServiceTimeRow service={service} compact /></div>}
               <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#e7e8df] pt-4">
                 {[['Pequeño', service.priceSmall], ['Mediano', service.priceMedium], ['Grande', service.priceLarge]].map(([label, price]) => <div key={label} className="rounded-lg bg-[#f1f2eb] p-2"><p className="text-[9px] uppercase tracking-wide text-[#8aa097]">{label}</p><strong className="mt-1 block text-xs text-[#285c4d]">{money(Number(price))}</strong></div>)}

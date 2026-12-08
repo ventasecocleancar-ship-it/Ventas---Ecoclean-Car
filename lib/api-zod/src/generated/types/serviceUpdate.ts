@@ -23,6 +23,18 @@ export interface ServiceUpdate {
      * @maximum 1440
      * @nullable
      */
-  estimatedMinutes?: number | null;
+  estimatedMinutesSmall?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutesMedium?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutesLarge?: number | null;
   active?: boolean;
 }

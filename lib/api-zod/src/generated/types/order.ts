@@ -32,7 +32,8 @@ export interface Order {
   receiptEmailStatus: ReceiptEmailStatus;
   /** @nullable */
   receiptSentAt: Date | null;
-  serviceId: number;
+  /** @nullable */
+  serviceId: number | null;
   serviceName: string;
   /**
      * @minimum 1

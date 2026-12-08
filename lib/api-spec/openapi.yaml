@@ -1074,7 +1074,7 @@ components:
         - status
     Service:
       type: object
-      required: [id, name, description, category, price, priceSmall, priceMedium, priceLarge, estimatedMinutes, sortOrder, active]
+      required: [id, name, description, category, price, priceSmall, priceMedium, priceLarge, estimatedMinutesSmall, estimatedMinutesMedium, estimatedMinutesLarge, sortOrder, active]
       properties:
         id: { type: integer }
         name: { type: string }
@@ -1085,12 +1085,14 @@ components:
         priceSmall: { type: integer, minimum: 0 }
         priceMedium: { type: integer, minimum: 0 }
         priceLarge: { type: integer, minimum: 0 }
-        estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        estimatedMinutesSmall: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        estimatedMinutesMedium: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        estimatedMinutesLarge: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
         sortOrder: { type: integer, minimum: 0 }
         active: { type: boolean }
     ServiceInput:
       type: object
-      required: [name, description, category, priceSmall, priceMedium, priceLarge, estimatedMinutes]
+      required: [name, description, category, priceSmall, priceMedium, priceLarge, estimatedMinutesSmall, estimatedMinutesMedium, estimatedMinutesLarge]
       properties:
         name: { type: string, minLength: 1 }
         description: { type: string }
@@ -1099,7 +1101,9 @@ components:
         priceSmall: { type: integer, minimum: 0 }
         priceMedium: { type: integer, minimum: 0 }
         priceLarge: { type: integer, minimum: 0 }
-        estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        estimatedMinutesSmall: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        estimatedMinutesMedium: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        estimatedMinutesLarge: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
     ServiceUpdate:
       type: object
       properties:
@@ -1110,7 +1114,9 @@ components:
         priceSmall: { type: integer, minimum: 0 }
         priceMedium: { type: integer, minimum: 0 }
         priceLarge: { type: integer, minimum: 0 }
-        estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        estimatedMinutesSmall: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        estimatedMinutesMedium: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        estimatedMinutesLarge: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
         active: { type: boolean }
     ServiceOrderUpdate:
       type: object
@@ -1160,7 +1166,7 @@ components:
         receiptEmailStatus:
           $ref: "#/components/schemas/ReceiptEmailStatus"
         receiptSentAt: { type: ["string", "null"], format: date-time }
-        serviceId: { type: integer }
+        serviceId: { type: ["integer", "null"] }
         serviceName: { type: string }
         estimatedMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
         serviceStartedAt: { type: ["string", "null"], format: date-time }

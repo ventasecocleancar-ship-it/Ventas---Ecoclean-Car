@@ -113,7 +113,7 @@ export function ServiceTimesCard() {
   if (account.data?.role !== 'ADMIN') return null;
   return <Card className="mb-5 border-[#dfe2d8] bg-[#faf8f0]">
     <CardHeader><CardTitle className="text-lg text-[#173a32]">Tiempos de servicio</CardTitle>
-      <p className="text-sm text-[#71877e]">Define los minutos para una persona. Las nuevas órdenes llevan este tiempo automáticamente a la tablet, sin configurarla de nuevo.</p>
+      <p className="text-sm text-[#71877e]">Define los minutos para una persona según el tamaño del vehículo. Las nuevas órdenes llevan el tiempo correspondiente a la tablet.</p>
       <p className="text-xs text-[#71877e]">No cambia órdenes ya creadas ni reinicia servicios en curso. Con dos trabajadores se aplica el ajuste automático de tiempo.</p>
     </CardHeader>
     <CardContent className="space-y-3">
@@ -125,44 +125,64 @@ export function ServiceTimesCard() {
   </Card>;
 }
 
+const serviceTimeSizes = [
+  { key: 'estimatedMinutesSmall' as const, label: 'Pequeño' },
+  { key: 'estimatedMinutesMedium' as const, label: 'Mediano' },
+  { key: 'estimatedMinutesLarge' as const, label: 'Grande' },
+];
+
 export function ServiceTimeRow({ service, compact = false }: { service: Service; compact?: boolean }) {
-  const [minutes, setMinutes] = useState(service.estimatedMinutes?.toString() ?? '');
+  const getMinutes = () => ({
+    estimatedMinutesSmall: service.estimatedMinutesSmall?.toString() ?? '',
+    estimatedMinutesMedium: service.estimatedMinutesMedium?.toString() ?? '',
+    estimatedMinutesLarge: service.estimatedMinutesLarge?.toString() ?? '',
+  });
+  const [minutes, setMinutes] = useState(getMinutes);
   const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState('');
   const save = useUpdateService();
   const client = useQueryClient();
   useEffect(() => {
-    if (!dirty) setMinutes(service.estimatedMinutes?.toString() ?? '');
-  }, [service.estimatedMinutes, dirty]);
+    if (!dirty) setMinutes(getMinutes());
+  }, [service.estimatedMinutesSmall, service.estimatedMinutesMedium, service.estimatedMinutesLarge, dirty]);
   function submit(event: FormEvent) {
     event.preventDefault();
-    const value = Number(minutes);
-    if (!Number.isInteger(value) || value < 1 || value > 1440) {
-      setNotice('Ingresa entre 1 y 1440 minutos enteros.');
+    const values = {
+      estimatedMinutesSmall: minutes.estimatedMinutesSmall.trim() ? Number(minutes.estimatedMinutesSmall) : null,
+      estimatedMinutesMedium: minutes.estimatedMinutesMedium.trim() ? Number(minutes.estimatedMinutesMedium) : null,
+      estimatedMinutesLarge: minutes.estimatedMinutesLarge.trim() ? Number(minutes.estimatedMinutesLarge) : null,
+    };
+    if (Object.values(values).some(value => value !== null && (!Number.isInteger(value) || value < 1 || value > 1440))) {
+      setNotice('Cada tiempo debe ser un número entero entre 1 y 1.440 minutos.');
       return;
     }
     setNotice('');
-    save.mutate({ id: service.id, data: { estimatedMinutes: value } }, {
+    save.mutate({ id: service.id, data: values }, {
       onSuccess: updated => {
         client.setQueryData<Service[]>(getGetServicesQueryKey(), current =>
           current?.map(item => item.id === updated.id ? updated : item));
-        setMinutes(updated.estimatedMinutes?.toString() ?? '');
+        setMinutes({
+          estimatedMinutesSmall: updated.estimatedMinutesSmall?.toString() ?? '',
+          estimatedMinutesMedium: updated.estimatedMinutesMedium?.toString() ?? '',
+          estimatedMinutesLarge: updated.estimatedMinutesLarge?.toString() ?? '',
+        });
         setDirty(false);
         client.invalidateQueries({ queryKey: getGetServicesQueryKey() });
-        setNotice('Tiempo guardado para nuevas órdenes.');
+        setNotice('Tiempos guardados para nuevas órdenes.');
       },
       onError: () => setNotice('No se pudo guardar el tiempo. Inténtalo nuevamente.'),
     });
   }
-  return <form onSubmit={submit} className="rounded-xl border border-[#dfe2d8] p-3">
-    <div className="flex flex-wrap items-end gap-3">
-      {!compact && <div className="min-w-40 flex-1"><Label htmlFor={`service-time-${service.id}`}>{service.name}</Label>
-        <p className="mt-1 text-xs text-[#71877e]">{service.estimatedMinutes == null ? 'Sin tiempo configurado' : `${service.estimatedMinutes} minutos · una persona`}</p></div>
-      }
-      <div className={compact ? 'flex-1' : ''}><Label htmlFor={`service-time-${service.id}`}>{compact ? 'Tiempo para una persona (minutos)' : 'Minutos'}</Label><Input id={`service-time-${service.id}`} data-testid={`input-service-time-${service.id}`} className="mt-1 w-full min-w-24 max-w-48" type="number" min={1} max={1440} step={1} required placeholder="Ej.: 60" value={minutes} disabled={save.isPending} onChange={e => { setDirty(true); setMinutes(e.target.value); setNotice(''); }} /></div>
-      <Button type="submit" data-testid={`button-save-service-time-${service.id}`} disabled={!dirty || save.isPending} className="bg-[#1e6b58] text-white">{save.isPending ? 'Guardando…' : compact ? 'Guardar tiempo' : 'Guardar'}</Button>
+  return <form onSubmit={submit} className="space-y-3 rounded-xl border border-[#dfe2d8] p-3">
+    {!compact && <div><p className="text-sm font-bold text-[#355d50]">{service.name}</p><p className="mt-1 text-xs text-[#71877e]">Minutos para una persona</p></div>}
+    <div className="grid grid-cols-3 gap-2">
+      {serviceTimeSizes.map(size => <div key={size.key} className="min-w-0">
+        <Label htmlFor={`service-time-${service.id}-${size.key}`} className="text-[10px]">{size.label} · min</Label>
+        <Input id={`service-time-${service.id}-${size.key}`} data-testid={`input-service-time-${service.id}-${size.key}`} className="mt-1 min-w-0 px-2" type="number" min={1} max={1440} step={1} placeholder="—" value={minutes[size.key]} disabled={save.isPending} onChange={e => { setDirty(true); setMinutes(current => ({ ...current, [size.key]: e.target.value })); setNotice(''); }} />
+      </div>)}
     </div>
+    <Button type="submit" data-testid={`button-save-service-time-${service.id}`} disabled={!dirty || save.isPending} className="bg-[#1e6b58] text-white">{save.isPending ? 'Guardando…' : 'Guardar tiempos'}</Button>
     {notice && <p role="status" className="mt-2 text-xs text-[#285c4d]">{notice}</p>}
-    {compact && <p className="mt-2 text-[10px] text-[#71877e]">Solo ADMIN · Se aplica a nuevas órdenes y llega automáticamente a la tablet.</p>}
+    {compact && <p className="mt-2 text-[10px] text-[#71877e]">Solo ADMIN · Se aplica según el tamaño a nuevas órdenes y llega a la tablet.</p>}
   </form>;
 }

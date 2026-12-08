@@ -25,7 +25,19 @@ export interface Service {
      * @maximum 1440
      * @nullable
      */
-  estimatedMinutes: number | null;
+  estimatedMinutesSmall: number | null;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutesMedium: number | null;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutesLarge: number | null;
   /** @minimum 0 */
   sortOrder: number;
   active: boolean;

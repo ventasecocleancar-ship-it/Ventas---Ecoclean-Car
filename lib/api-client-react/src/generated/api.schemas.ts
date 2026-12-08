@@ -155,7 +155,19 @@ export interface Service {
      * @maximum 1440
      * @nullable
      */
-  estimatedMinutes: number | null;
+  estimatedMinutesSmall: number | null;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutesMedium: number | null;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutesLarge: number | null;
   /** @minimum 0 */
   sortOrder: number;
   active: boolean;
@@ -177,7 +189,19 @@ export interface ServiceInput {
      * @maximum 1440
      * @nullable
      */
-  estimatedMinutes: number | null;
+  estimatedMinutesSmall: number | null;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutesMedium: number | null;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutesLarge: number | null;
 }
 
 export interface ServiceUpdate {
@@ -196,7 +220,19 @@ export interface ServiceUpdate {
      * @maximum 1440
      * @nullable
      */
-  estimatedMinutes?: number | null;
+  estimatedMinutesSmall?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutesMedium?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedMinutesLarge?: number | null;
   active?: boolean;
 }
 
@@ -321,7 +357,8 @@ export interface Order {
   receiptEmailStatus: ReceiptEmailStatus;
   /** @nullable */
   receiptSentAt: string | null;
-  serviceId: number;
+  /** @nullable */
+  serviceId: number | null;
   serviceName: string;
   /**
      * @minimum 1

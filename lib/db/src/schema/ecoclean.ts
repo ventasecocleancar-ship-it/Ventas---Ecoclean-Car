@@ -38,6 +38,9 @@ export const services = pgTable("ecoclean_services", {
   priceMedium: integer("price_medium"),
   priceLarge: integer("price_large"),
   estimatedMinutes: integer("estimated_minutes"),
+  estimatedMinutesSmall: integer("estimated_minutes_small"),
+  estimatedMinutesMedium: integer("estimated_minutes_medium"),
+  estimatedMinutesLarge: integer("estimated_minutes_large"),
   sortOrder: integer("sort_order").notNull().default(0),
   active: boolean("active").notNull().default(true),
 });
@@ -66,9 +69,7 @@ export const orders = pgTable("ecoclean_orders", {
   customerEmail: text("customer_email"),
   receiptEmailStatus: text("receipt_email_status").notNull().default("NO_ENVIADO"),
   receiptSentAt: timestamp("receipt_sent_at", { withTimezone: true }),
-  serviceId: integer("service_id")
-    .notNull()
-    .references(() => services.id),
+  serviceId: integer("service_id").references(() => services.id),
   serviceName: text("service_name").notNull(),
   estimatedMinutes: integer("estimated_minutes"),
   serviceStartedAt: timestamp("service_started_at", { withTimezone: true }),

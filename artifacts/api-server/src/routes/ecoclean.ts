@@ -114,21 +114,31 @@ const actorCache = new Map<string, { actor: RequestActor; expiresAt: number }>()
 const actorCacheTtlMs = 30_000;
 
 const catalogSeed: Array<typeof services.$inferInsert> = [
-  { name: "Lavado Exterior", description: "Lavado exterior del vehículo.", category: "LAVADO", price: 17990, priceSmall: 15990, priceMedium: 17990, priceLarge: 18990 },
-  { name: "Limpieza Interior", description: "Limpieza de interior del vehículo.", category: "LAVADO", price: 15990, priceSmall: 13990, priceMedium: 15990, priceLarge: 16990 },
-  { name: "Lavado Full Diamante (Interior + Exterior)", description: "Lavado completo interior y exterior.", category: "LAVADO", price: 29990, priceSmall: 27990, priceMedium: 29990, priceLarge: 31990 },
-  { name: "Restauración de Color", description: "Tratamiento de restauración de color de carrocería.", category: "ADICIONAL", price: 9490, priceSmall: 7490, priceMedium: 9490, priceLarge: 11490 },
-  { name: "Encerado Express", description: "Aplicación de cera sintética.", category: "ADICIONAL", price: 8490, priceSmall: 6490, priceMedium: 8490, priceLarge: 10490 },
-  { name: "Aspirado Pet Lover", description: "Aspirado para mascotas; adicional a la limpieza interior.", category: "ADICIONAL", price: 6490, priceSmall: 5490, priceMedium: 6490, priceLarge: 7490 },
-  { name: "Extra Sucio", description: "Adicional para suciedad intensa sobre el lavado exterior.", category: "ADICIONAL", price: 7490, priceSmall: 6490, priceMedium: 7490, priceLarge: 8490 },
-  { name: "Limpieza de Tapiz (2 Asientos)", description: "Limpieza de tapiz para dos asientos.", category: "ESPECIALIZADO", price: 27990, priceSmall: 24990, priceMedium: 27990, priceLarge: 29990 },
-  { name: "Limpieza de Tapiz (5 Asientos)", description: "Limpieza de tapiz para cinco asientos.", category: "ESPECIALIZADO", price: 44990, priceSmall: 39990, priceMedium: 44990, priceLarge: 49990 },
+  { name: "Lavado Exterior", description: "Lavado exterior del vehículo.", category: "LAVADO", price: 17990, priceSmall: 15990, priceMedium: 17990, priceLarge: 19990 },
+  { name: "Limpieza Interior", description: "Limpieza de interior del vehículo.", category: "LAVADO", price: 16990, priceSmall: 14990, priceMedium: 16990, priceLarge: 17990 },
+  { name: "Lavado Full (Ext + Int)", description: "Lavado completo interior y exterior.", category: "LAVADO", price: 29990, priceSmall: 27990, priceMedium: 29990, priceLarge: 31990 },
+  { name: "Encerado Express (Cera Sintética)", description: "Aplicación de cera sintética en el exterior.", category: "ADICIONAL", price: 8990, priceSmall: 6990, priceMedium: 8990, priceLarge: 10990 },
+  { name: "Restauración de Color (Cera de Color)", description: "Tratamiento de restauración de color de carrocería.", category: "ADICIONAL", price: 10990, priceSmall: 8990, priceMedium: 10990, priceLarge: 12990 },
+  { name: "Renovado de Plásticos (Vinilo)", description: "Renovación de plásticos interiores con vinilo.", category: "ADICIONAL", price: 8990, priceSmall: 7990, priceMedium: 8990, priceLarge: 10990 },
+  { name: "Aspirado Pet Lover", description: "Aspirado para mascotas; adicional a la limpieza interior.", category: "ADICIONAL", price: 6990, priceSmall: 5990, priceMedium: 6990, priceLarge: 7990 },
+  { name: "Extra Sucio", description: "Adicional para suciedad intensa sobre el lavado exterior.", category: "ADICIONAL", price: 7990, priceSmall: 6990, priceMedium: 7990, priceLarge: 8990 },
+  { name: "Sanitizado", description: "Sanitizado interior del vehículo.", category: "ESPECIALIZADO", price: 14990, priceSmall: 9990, priceMedium: 14990, priceLarge: 19990 },
+  { name: "Sanitizado + Tratamiento Mata Olores", description: "Sanitizado interior con tratamiento mata olores.", category: "ESPECIALIZADO", price: 19990, priceSmall: 14990, priceMedium: 19990, priceLarge: 24990 },
+  { name: "Limpieza de Tapiz de Tela · 1 Asiento", description: "Limpieza de tapiz de tela.", category: "ESPECIALIZADO", price: 24990, priceSmall: 19990, priceMedium: 24990, priceLarge: 29990 },
+  { name: "Limpieza de Tapiz de Tela · 2 Asientos", description: "Limpieza de tapiz de tela.", category: "ESPECIALIZADO", price: 34990, priceSmall: 29990, priceMedium: 34990, priceLarge: 39990 },
+  { name: "Limpieza de Tapiz de Tela · 5 Asientos", description: "Limpieza de tapiz de tela.", category: "ESPECIALIZADO", price: 54990, priceSmall: 49990, priceMedium: 54990, priceLarge: 59990 },
+  { name: "Limpieza de Tapiz de Cuero · 1 Asiento", description: "Limpieza de tapiz de cuero.", category: "ESPECIALIZADO", price: 19990, priceSmall: 14990, priceMedium: 19990, priceLarge: 24990 },
+  { name: "Limpieza de Tapiz de Cuero · 2 Asientos", description: "Limpieza de tapiz de cuero.", category: "ESPECIALIZADO", price: 29990, priceSmall: 24990, priceMedium: 29990, priceLarge: 34990 },
+  { name: "Limpieza de Tapiz de Cuero · 5 Asientos", description: "Limpieza de tapiz de cuero.", category: "ESPECIALIZADO", price: 44990, priceSmall: 39990, priceMedium: 44990, priceLarge: 49990 },
   { name: "Limpieza de Alfombra de Techo", description: "Limpieza de alfombra interior del techo.", category: "ESPECIALIZADO", price: 29990, priceSmall: 24990, priceMedium: 29990, priceLarge: 34990 },
   { name: "Limpieza de Alfombras de Piso", description: "Limpieza de alfombras interiores del piso.", category: "ESPECIALIZADO", price: 34990, priceSmall: 29990, priceMedium: 34990, priceLarge: 39990 },
+  { name: "Descontaminación de Plásticos + Sellado UV", description: "Descontaminación interior de plásticos y sellado UV.", category: "ESPECIALIZADO", price: 44990, priceSmall: 39990, priceMedium: 44990, priceLarge: 49990 },
+  { name: "Pulido de 1 Faro", description: "Pulido exterior de un faro.", category: "ESPECIALIZADO", price: 19990, priceSmall: 14990, priceMedium: 19990, priceLarge: 24990 },
+  { name: "Pulido de 2 Faros", description: "Pulido exterior de dos faros.", category: "ESPECIALIZADO", price: 29990, priceSmall: 24990, priceMedium: 29990, priceLarge: 34990 },
+  { name: "Pulido de 4 Faros (Delanteros + Traseros)", description: "Pulido exterior de faros delanteros y traseros.", category: "ESPECIALIZADO", price: 34990, priceSmall: 29990, priceMedium: 34990, priceLarge: 39990 },
   { name: "Pulido de Carrocería por Pieza", description: "Pulido de una pieza de carrocería.", category: "ESPECIALIZADO", price: 19990, priceSmall: 14990, priceMedium: 19990, priceLarge: 24990 },
-  { name: "Pulido de Carrocería + Cera Sintética", description: "Pulido de carrocería con aplicación de cera sintética.", category: "ESPECIALIZADO", price: 119990, priceSmall: 99990, priceMedium: 119990, priceLarge: 149990 },
-  { name: "Pulido de Carrocería + Servicio de Cerámica", description: "Pulido de carrocería con servicio de cerámica.", category: "ESPECIALIZADO", price: 199990, priceSmall: 169990, priceMedium: 199990, priceLarge: 219990 },
-  { name: "Pulido de Faros", description: "Pulido y restauración de faros.", category: "ESPECIALIZADO", price: 26990, priceSmall: 24990, priceMedium: 26990, priceLarge: 29990 },
+  { name: "Pulido de Carrocería + Abrillantador", description: "Pulido de carrocería con abrillantador.", category: "ESPECIALIZADO", price: 169990, priceSmall: 139990, priceMedium: 169990, priceLarge: 189990 },
+  { name: "Sellado Cerámico + Pulido de Carrocería", description: "Sellado cerámico y pulido de carrocería.", category: "ESPECIALIZADO", price: 224990, priceSmall: 199990, priceMedium: 224990, priceLarge: 249990 },
   { name: "Lavado de Motor", description: "Limpieza de motor.", category: "ESPECIALIZADO", price: 24990, priceSmall: 19990, priceMedium: 24990, priceLarge: 29990 },
   { name: "Grabado de Patente por Vidrio", description: "Grabado de patente en cada vidrio.", category: "ESPECIALIZADO", price: 7990, priceSmall: 7990, priceMedium: 7990, priceLarge: 7990 },
 ];
@@ -488,10 +498,18 @@ function serializeService(service: typeof services.$inferSelect) {
     priceSmall: service.priceSmall ?? service.price,
     priceMedium,
     priceLarge: service.priceLarge ?? service.price,
-    estimatedMinutes: service.estimatedMinutes,
+    estimatedMinutesSmall: service.estimatedMinutesSmall,
+    estimatedMinutesMedium: service.estimatedMinutesMedium,
+    estimatedMinutesLarge: service.estimatedMinutesLarge,
     sortOrder: service.sortOrder,
     active: service.active,
   };
+}
+
+function serviceEstimateForSize(service: typeof services.$inferSelect, size: VehicleSize) {
+  if (size === "PEQUENO") return service.estimatedMinutesSmall;
+  if (size === "GRANDE") return service.estimatedMinutesLarge;
+  return service.estimatedMinutesMedium;
 }
 
 function serializeAudit(event: AuditEvent) {
@@ -1420,7 +1438,9 @@ router.post("/services", async (req, res) => {
     priceSmall: input.priceSmall,
     priceMedium: input.priceMedium,
     priceLarge: input.priceLarge,
-    estimatedMinutes: input.estimatedMinutes,
+    estimatedMinutesSmall: input.estimatedMinutesSmall,
+    estimatedMinutesMedium: input.estimatedMinutesMedium,
+    estimatedMinutesLarge: input.estimatedMinutesLarge,
     sortOrder: (lastService?.sortOrder ?? -1) + 1,
     active: true,
   }).returning();
@@ -1458,7 +1478,9 @@ router.patch("/services/:id", async (req, res) => {
     ...(input.priceSmall !== undefined ? { priceSmall: input.priceSmall } : {}),
     ...(input.priceMedium !== undefined ? { priceMedium: input.priceMedium, price: input.priceMedium } : {}),
     ...(input.priceLarge !== undefined ? { priceLarge: input.priceLarge } : {}),
-    ...(input.estimatedMinutes !== undefined ? { estimatedMinutes: input.estimatedMinutes } : {}),
+    ...(input.estimatedMinutesSmall !== undefined ? { estimatedMinutesSmall: input.estimatedMinutesSmall } : {}),
+    ...(input.estimatedMinutesMedium !== undefined ? { estimatedMinutesMedium: input.estimatedMinutesMedium } : {}),
+    ...(input.estimatedMinutesLarge !== undefined ? { estimatedMinutesLarge: input.estimatedMinutesLarge } : {}),
     ...(input.active !== undefined ? { active: input.active } : {}),
   }).where(eq(services.id, id)).returning();
   if (!updated) {
@@ -1470,7 +1492,7 @@ router.patch("/services/:id", async (req, res) => {
     input.description !== undefined ? "descripción" : null,
     input.category !== undefined ? "categoría" : null,
     input.priceSmall !== undefined || input.priceMedium !== undefined || input.priceLarge !== undefined ? "precios" : null,
-    input.estimatedMinutes !== undefined ? "tiempo estimado" : null,
+    input.estimatedMinutesSmall !== undefined || input.estimatedMinutesMedium !== undefined || input.estimatedMinutesLarge !== undefined ? "tiempos estimados por tamaño" : null,
     input.active !== undefined ? "disponibilidad" : null,
   ].filter(Boolean).join(", ");
   await addAudit(actor, "SERVICIO_ACTUALIZADO", `Servicio ${updated.name} actualizado (${changed})`);
@@ -1569,8 +1591,9 @@ router.post("/orders", async (req, res) => {
     return;
   }
   const serviceName = selectedServices.map((service) => service.name).join(" + ");
-  const estimatedMinutes = selectedServices.every((service) => service.estimatedMinutes !== null)
-    ? selectedServices.reduce((sum, service) => sum + (service.estimatedMinutes ?? 0), 0)
+  const serviceEstimates = selectedServices.map((service) => serviceEstimateForSize(service, input.vehicleSize));
+  const estimatedMinutes = serviceEstimates.every((minutes): minutes is number => minutes !== null)
+    ? serviceEstimates.reduce((sum, minutes) => sum + minutes, 0)
     : null;
   const trackingToken = newTrackingToken();
   const catalogSubtotal = selectedServices.reduce((sum, service) => {

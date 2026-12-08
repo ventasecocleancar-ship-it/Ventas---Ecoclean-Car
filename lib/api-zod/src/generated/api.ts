@@ -61,7 +61,7 @@ export const GetDashboardResponse = zod.object({
   "customerEmail": zod.string().email().nullable(),
   "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
   "receiptSentAt": zod.coerce.date().nullable(),
-  "serviceId": zod.number().int(),
+  "serviceId": zod.number().int().nullable(),
   "serviceName": zod.string(),
   "estimatedMinutes": zod.number().int().min(1).max(getDashboardResponseRecentOrdersItemEstimatedMinutesMax).nullable(),
   "serviceStartedAt": zod.coerce.date().nullable(),
@@ -630,7 +630,11 @@ export const getServicesResponsePriceMediumMin = 0;
 
 export const getServicesResponsePriceLargeMin = 0;
 
-export const getServicesResponseEstimatedMinutesMax = 1440;
+export const getServicesResponseEstimatedMinutesSmallMax = 1440;
+
+export const getServicesResponseEstimatedMinutesMediumMax = 1440;
+
+export const getServicesResponseEstimatedMinutesLargeMax = 1440;
 
 export const getServicesResponseSortOrderMin = 0;
 
@@ -645,7 +649,9 @@ export const GetServicesResponseItem = zod.object({
   "priceSmall": zod.number().int().min(getServicesResponsePriceSmallMin),
   "priceMedium": zod.number().int().min(getServicesResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(getServicesResponsePriceLargeMin),
-  "estimatedMinutes": zod.number().int().min(1).max(getServicesResponseEstimatedMinutesMax).nullable(),
+  "estimatedMinutesSmall": zod.number().int().min(1).max(getServicesResponseEstimatedMinutesSmallMax).nullable(),
+  "estimatedMinutesMedium": zod.number().int().min(1).max(getServicesResponseEstimatedMinutesMediumMax).nullable(),
+  "estimatedMinutesLarge": zod.number().int().min(1).max(getServicesResponseEstimatedMinutesLargeMax).nullable(),
   "sortOrder": zod.number().int().min(getServicesResponseSortOrderMin),
   "active": zod.boolean()
 })
@@ -662,7 +668,11 @@ export const createServiceBodyPriceMediumMin = 0;
 
 export const createServiceBodyPriceLargeMin = 0;
 
-export const createServiceBodyEstimatedMinutesMax = 1440;
+export const createServiceBodyEstimatedMinutesSmallMax = 1440;
+
+export const createServiceBodyEstimatedMinutesMediumMax = 1440;
+
+export const createServiceBodyEstimatedMinutesLargeMax = 1440;
 
 
 
@@ -673,7 +683,9 @@ export const CreateServiceBody = zod.object({
   "priceSmall": zod.number().int().min(createServiceBodyPriceSmallMin),
   "priceMedium": zod.number().int().min(createServiceBodyPriceMediumMin),
   "priceLarge": zod.number().int().min(createServiceBodyPriceLargeMin),
-  "estimatedMinutes": zod.number().int().min(1).max(createServiceBodyEstimatedMinutesMax).nullable()
+  "estimatedMinutesSmall": zod.number().int().min(1).max(createServiceBodyEstimatedMinutesSmallMax).nullable(),
+  "estimatedMinutesMedium": zod.number().int().min(1).max(createServiceBodyEstimatedMinutesMediumMax).nullable(),
+  "estimatedMinutesLarge": zod.number().int().min(1).max(createServiceBodyEstimatedMinutesLargeMax).nullable()
 })
 
 export const createServiceResponsePriceMin = 0;
@@ -684,7 +696,11 @@ export const createServiceResponsePriceMediumMin = 0;
 
 export const createServiceResponsePriceLargeMin = 0;
 
-export const createServiceResponseEstimatedMinutesMax = 1440;
+export const createServiceResponseEstimatedMinutesSmallMax = 1440;
+
+export const createServiceResponseEstimatedMinutesMediumMax = 1440;
+
+export const createServiceResponseEstimatedMinutesLargeMax = 1440;
 
 export const createServiceResponseSortOrderMin = 0;
 
@@ -699,7 +715,9 @@ export const CreateServiceResponse = zod.object({
   "priceSmall": zod.number().int().min(createServiceResponsePriceSmallMin),
   "priceMedium": zod.number().int().min(createServiceResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(createServiceResponsePriceLargeMin),
-  "estimatedMinutes": zod.number().int().min(1).max(createServiceResponseEstimatedMinutesMax).nullable(),
+  "estimatedMinutesSmall": zod.number().int().min(1).max(createServiceResponseEstimatedMinutesSmallMax).nullable(),
+  "estimatedMinutesMedium": zod.number().int().min(1).max(createServiceResponseEstimatedMinutesMediumMax).nullable(),
+  "estimatedMinutesLarge": zod.number().int().min(1).max(createServiceResponseEstimatedMinutesLargeMax).nullable(),
   "sortOrder": zod.number().int().min(createServiceResponseSortOrderMin),
   "active": zod.boolean()
 })
@@ -724,7 +742,11 @@ export const reorderServicesResponsePriceMediumMin = 0;
 
 export const reorderServicesResponsePriceLargeMin = 0;
 
-export const reorderServicesResponseEstimatedMinutesMax = 1440;
+export const reorderServicesResponseEstimatedMinutesSmallMax = 1440;
+
+export const reorderServicesResponseEstimatedMinutesMediumMax = 1440;
+
+export const reorderServicesResponseEstimatedMinutesLargeMax = 1440;
 
 export const reorderServicesResponseSortOrderMin = 0;
 
@@ -739,7 +761,9 @@ export const ReorderServicesResponseItem = zod.object({
   "priceSmall": zod.number().int().min(reorderServicesResponsePriceSmallMin),
   "priceMedium": zod.number().int().min(reorderServicesResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(reorderServicesResponsePriceLargeMin),
-  "estimatedMinutes": zod.number().int().min(1).max(reorderServicesResponseEstimatedMinutesMax).nullable(),
+  "estimatedMinutesSmall": zod.number().int().min(1).max(reorderServicesResponseEstimatedMinutesSmallMax).nullable(),
+  "estimatedMinutesMedium": zod.number().int().min(1).max(reorderServicesResponseEstimatedMinutesMediumMax).nullable(),
+  "estimatedMinutesLarge": zod.number().int().min(1).max(reorderServicesResponseEstimatedMinutesLargeMax).nullable(),
   "sortOrder": zod.number().int().min(reorderServicesResponseSortOrderMin),
   "active": zod.boolean()
 })
@@ -760,7 +784,11 @@ export const updateServiceBodyPriceMediumMin = 0;
 
 export const updateServiceBodyPriceLargeMin = 0;
 
-export const updateServiceBodyEstimatedMinutesMax = 1440;
+export const updateServiceBodyEstimatedMinutesSmallMax = 1440;
+
+export const updateServiceBodyEstimatedMinutesMediumMax = 1440;
+
+export const updateServiceBodyEstimatedMinutesLargeMax = 1440;
 
 
 
@@ -771,7 +799,9 @@ export const UpdateServiceBody = zod.object({
   "priceSmall": zod.number().int().min(updateServiceBodyPriceSmallMin).optional(),
   "priceMedium": zod.number().int().min(updateServiceBodyPriceMediumMin).optional(),
   "priceLarge": zod.number().int().min(updateServiceBodyPriceLargeMin).optional(),
-  "estimatedMinutes": zod.number().int().min(1).max(updateServiceBodyEstimatedMinutesMax).nullish(),
+  "estimatedMinutesSmall": zod.number().int().min(1).max(updateServiceBodyEstimatedMinutesSmallMax).nullish(),
+  "estimatedMinutesMedium": zod.number().int().min(1).max(updateServiceBodyEstimatedMinutesMediumMax).nullish(),
+  "estimatedMinutesLarge": zod.number().int().min(1).max(updateServiceBodyEstimatedMinutesLargeMax).nullish(),
   "active": zod.boolean().optional()
 })
 
@@ -783,7 +813,11 @@ export const updateServiceResponsePriceMediumMin = 0;
 
 export const updateServiceResponsePriceLargeMin = 0;
 
-export const updateServiceResponseEstimatedMinutesMax = 1440;
+export const updateServiceResponseEstimatedMinutesSmallMax = 1440;
+
+export const updateServiceResponseEstimatedMinutesMediumMax = 1440;
+
+export const updateServiceResponseEstimatedMinutesLargeMax = 1440;
 
 export const updateServiceResponseSortOrderMin = 0;
 
@@ -798,7 +832,9 @@ export const UpdateServiceResponse = zod.object({
   "priceSmall": zod.number().int().min(updateServiceResponsePriceSmallMin),
   "priceMedium": zod.number().int().min(updateServiceResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(updateServiceResponsePriceLargeMin),
-  "estimatedMinutes": zod.number().int().min(1).max(updateServiceResponseEstimatedMinutesMax).nullable(),
+  "estimatedMinutesSmall": zod.number().int().min(1).max(updateServiceResponseEstimatedMinutesSmallMax).nullable(),
+  "estimatedMinutesMedium": zod.number().int().min(1).max(updateServiceResponseEstimatedMinutesMediumMax).nullable(),
+  "estimatedMinutesLarge": zod.number().int().min(1).max(updateServiceResponseEstimatedMinutesLargeMax).nullable(),
   "sortOrder": zod.number().int().min(updateServiceResponseSortOrderMin),
   "active": zod.boolean()
 })
@@ -819,7 +855,11 @@ export const deleteServiceResponsePriceMediumMin = 0;
 
 export const deleteServiceResponsePriceLargeMin = 0;
 
-export const deleteServiceResponseEstimatedMinutesMax = 1440;
+export const deleteServiceResponseEstimatedMinutesSmallMax = 1440;
+
+export const deleteServiceResponseEstimatedMinutesMediumMax = 1440;
+
+export const deleteServiceResponseEstimatedMinutesLargeMax = 1440;
 
 export const deleteServiceResponseSortOrderMin = 0;
 
@@ -834,7 +874,9 @@ export const DeleteServiceResponse = zod.object({
   "priceSmall": zod.number().int().min(deleteServiceResponsePriceSmallMin),
   "priceMedium": zod.number().int().min(deleteServiceResponsePriceMediumMin),
   "priceLarge": zod.number().int().min(deleteServiceResponsePriceLargeMin),
-  "estimatedMinutes": zod.number().int().min(1).max(deleteServiceResponseEstimatedMinutesMax).nullable(),
+  "estimatedMinutesSmall": zod.number().int().min(1).max(deleteServiceResponseEstimatedMinutesSmallMax).nullable(),
+  "estimatedMinutesMedium": zod.number().int().min(1).max(deleteServiceResponseEstimatedMinutesMediumMax).nullable(),
+  "estimatedMinutesLarge": zod.number().int().min(1).max(deleteServiceResponseEstimatedMinutesLargeMax).nullable(),
   "sortOrder": zod.number().int().min(deleteServiceResponseSortOrderMin),
   "active": zod.boolean()
 })
@@ -876,7 +918,7 @@ export const GetOrdersResponseItem = zod.object({
   "customerEmail": zod.string().email().nullable(),
   "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
   "receiptSentAt": zod.coerce.date().nullable(),
-  "serviceId": zod.number().int(),
+  "serviceId": zod.number().int().nullable(),
   "serviceName": zod.string(),
   "estimatedMinutes": zod.number().int().min(1).max(getOrdersResponseEstimatedMinutesMax).nullable(),
   "serviceStartedAt": zod.coerce.date().nullable(),
@@ -964,7 +1006,7 @@ export const CreateOrderResponse = zod.object({
   "customerEmail": zod.string().email().nullable(),
   "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
   "receiptSentAt": zod.coerce.date().nullable(),
-  "serviceId": zod.number().int(),
+  "serviceId": zod.number().int().nullable(),
   "serviceName": zod.string(),
   "estimatedMinutes": zod.number().int().min(1).max(createOrderResponseEstimatedMinutesMax).nullable(),
   "serviceStartedAt": zod.coerce.date().nullable(),
@@ -1028,7 +1070,7 @@ export const GetOrderByBarcodeResponse = zod.object({
   "customerEmail": zod.string().email().nullable(),
   "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
   "receiptSentAt": zod.coerce.date().nullable(),
-  "serviceId": zod.number().int(),
+  "serviceId": zod.number().int().nullable(),
   "serviceName": zod.string(),
   "estimatedMinutes": zod.number().int().min(1).max(getOrderByBarcodeResponseEstimatedMinutesMax).nullable(),
   "serviceStartedAt": zod.coerce.date().nullable(),
@@ -1092,7 +1134,7 @@ export const GetOrderResponse = zod.object({
   "customerEmail": zod.string().email().nullable(),
   "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
   "receiptSentAt": zod.coerce.date().nullable(),
-  "serviceId": zod.number().int(),
+  "serviceId": zod.number().int().nullable(),
   "serviceName": zod.string(),
   "estimatedMinutes": zod.number().int().min(1).max(getOrderResponseEstimatedMinutesMax).nullable(),
   "serviceStartedAt": zod.coerce.date().nullable(),
@@ -1168,7 +1210,7 @@ export const UpdateOrderResponse = zod.object({
   "customerEmail": zod.string().email().nullable(),
   "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
   "receiptSentAt": zod.coerce.date().nullable(),
-  "serviceId": zod.number().int(),
+  "serviceId": zod.number().int().nullable(),
   "serviceName": zod.string(),
   "estimatedMinutes": zod.number().int().min(1).max(updateOrderResponseEstimatedMinutesMax).nullable(),
   "serviceStartedAt": zod.coerce.date().nullable(),
@@ -1242,7 +1284,7 @@ export const SendOrderReceiptResponse = zod.object({
   "customerEmail": zod.string().email().nullable(),
   "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
   "receiptSentAt": zod.coerce.date().nullable(),
-  "serviceId": zod.number().int(),
+  "serviceId": zod.number().int().nullable(),
   "serviceName": zod.string(),
   "estimatedMinutes": zod.number().int().min(1).max(sendOrderReceiptResponseEstimatedMinutesMax).nullable(),
   "serviceStartedAt": zod.coerce.date().nullable(),
@@ -1318,7 +1360,7 @@ export const SendBackupNotificationResponse = zod.object({
   "customerEmail": zod.string().email().nullable(),
   "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
   "receiptSentAt": zod.coerce.date().nullable(),
-  "serviceId": zod.number().int(),
+  "serviceId": zod.number().int().nullable(),
   "serviceName": zod.string(),
   "estimatedMinutes": zod.number().int().min(1).max(sendBackupNotificationResponseEstimatedMinutesMax).nullable(),
   "serviceStartedAt": zod.coerce.date().nullable(),
@@ -1387,7 +1429,7 @@ export const UpdateOrderStatusResponse = zod.object({
   "customerEmail": zod.string().email().nullable(),
   "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
   "receiptSentAt": zod.coerce.date().nullable(),
-  "serviceId": zod.number().int(),
+  "serviceId": zod.number().int().nullable(),
   "serviceName": zod.string(),
   "estimatedMinutes": zod.number().int().min(1).max(updateOrderStatusResponseEstimatedMinutesMax).nullable(),
   "serviceStartedAt": zod.coerce.date().nullable(),
@@ -1599,7 +1641,7 @@ export const RecordPaymentResponse = zod.object({
   "customerEmail": zod.string().email().nullable(),
   "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
   "receiptSentAt": zod.coerce.date().nullable(),
-  "serviceId": zod.number().int(),
+  "serviceId": zod.number().int().nullable(),
   "serviceName": zod.string(),
   "estimatedMinutes": zod.number().int().min(1).max(recordPaymentResponseEstimatedMinutesMax).nullable(),
   "serviceStartedAt": zod.coerce.date().nullable(),
@@ -2025,7 +2067,7 @@ export const AssignOrderWorkerResponse = zod.object({
   "customerEmail": zod.string().email().nullable(),
   "receiptEmailStatus": zod.enum(['NO_ENVIADO', 'ENVIANDO', 'ENVIADO', 'FALLIDO']),
   "receiptSentAt": zod.coerce.date().nullable(),
-  "serviceId": zod.number().int(),
+  "serviceId": zod.number().int().nullable(),
   "serviceName": zod.string(),
   "estimatedMinutes": zod.number().int().min(1).max(assignOrderWorkerResponseEstimatedMinutesMax).nullable(),
   "serviceStartedAt": zod.coerce.date().nullable(),
