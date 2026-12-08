@@ -9,3 +9,4 @@
 - [EcoClean base salaries](ecoclean-base-salaries.md) — operators 1 and 2 have CLP $553,000 liquid base; the supervisor has $650,000, with bonuses added separately.
 - [EcoClean break-even](ecoclean-break-even.md) — the current baseline is about CLP $7,814,000 gross including VAT, based on three staff, rent, and monthly overhead.
 - [EcoClean rent tiers](ecoclean-rent-tiers.md) — apply the variable rent rate to all monthly net service sales: 0% below $6M, 5% through $8M, then 8%.
+- [EcoClean price lists](ecoclean-price-lists.md) — a newly supplied full service price list replaces the active catalog; pause off-list services and preserve history.

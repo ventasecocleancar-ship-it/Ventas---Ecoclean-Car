@@ -896,6 +896,9 @@ function ServicesPage() {
   const services = query.isError && clerkPubKey ? [] : query.data ?? (query.isError ? demoServices : []);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [showPaused, setShowPaused] = useState(false);
+  const pausedServices = services.filter(service => !service.active);
+  const displayedServices = showPaused ? services : services.filter(service => service.active);
   const emptyForm = () => ({
     name: '',
     description: '',
@@ -1025,7 +1028,10 @@ function ServicesPage() {
     <PageTitle eyebrow="Catálogo de atención" title="Servicios" description={canManageServices ? "Administra los servicios, precios y tiempos estándar." : "Consulta los servicios, precios y tiempos definidos por ADMIN."} action={canManageServices ? <Button type="button" data-testid="button-open-service-form" onClick={() => { setEditingId(null); setForm(emptyForm()); setOpen(true); }} className="rounded-xl bg-[#1e6b58] font-bold text-[#fbf5e8] hover:bg-[#285c4d]"><Plus size={17} /> Nuevo servicio</Button> : undefined} />
     {currentUser.data && !canManageServices && <p data-testid="status-services-readonly" className="mb-4 rounded-xl bg-[#e4efe9] p-4 text-sm text-[#285c4d]">Catálogo de solo lectura. Solo ADMIN puede crear, editar, quitar o reactivar servicios.</p>}
     {currentUser.isError && <p data-testid="status-services-permission-error" role="alert" className="mb-4 rounded-xl border border-[#e6c9be] bg-[#fff1eb] p-4 text-sm text-[#a64a30]">No se pudo verificar tu permiso para editar. Actualiza la página o vuelve a ingresar con la cuenta ADMIN.</p>}
-    <p data-testid="status-service-sync" className="mb-4 text-xs text-[#668279]">Los tiempos guardados por ADMIN se actualizan automáticamente aquí cada 5 segundos. <button type="button" data-testid="button-refresh-services" className="font-bold underline" disabled={query.isFetching} onClick={() => query.refetch()}>{query.isFetching ? 'Actualizando…' : 'Actualizar ahora'}</button></p>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <p data-testid="status-service-sync" className="text-xs text-[#668279]">Los tiempos guardados por ADMIN se actualizan automáticamente aquí cada 5 segundos. <button type="button" data-testid="button-refresh-services" className="font-bold underline" disabled={query.isFetching} onClick={() => query.refetch()}>{query.isFetching ? 'Actualizando…' : 'Actualizar ahora'}</button></p>
+      {canManageServices && pausedServices.length > 0 && <Button type="button" data-testid="button-toggle-paused-services" variant="outline" onClick={() => setShowPaused(current => !current)} className="h-9 rounded-lg border-[#ccd9d1] text-xs font-bold text-[#285c4d]">{showPaused ? 'Ocultar servicios pausados' : `Ver servicios pausados (${pausedServices.length})`}</Button>}
+    </div>
     {query.isError && <div role="alert" className="mb-4 rounded-xl border border-[#e8c7bc] bg-[#fff1eb] p-4 text-sm">No se pudieron cargar los servicios. Usa “Actualizar ahora” para reintentar.</div>}
     {notice && <div data-testid="status-service-notice" className="mb-5 rounded-xl border border-[#bcd9c8] bg-[#e4f1e8] px-4 py-3 text-xs font-semibold text-[#2d765e]">{notice}</div>}
     {open && canManageServices && <div ref={editFormRef} data-testid="service-edit-form" className="mb-5 scroll-mt-6">
@@ -1054,7 +1060,7 @@ function ServicesPage() {
       </Card>
     </div>}
     {categories.map(category => {
-      const group = services.filter(service => service.category === category);
+      const group = displayedServices.filter(service => service.category === category);
       if (!group.length) return null;
       return <section key={category} className="mb-8">
         <div className="mb-3 flex items-center justify-between"><div><h2 className="display-font text-xl font-bold text-[#173a32]">{serviceCategoryLabel(category)}</h2><p className="text-xs text-[#789087]">{group.filter(service => service.active).length} activos · precios en CLP{canManageServices ? ' · usa las flechas para ordenar' : ''}</p></div></div>
