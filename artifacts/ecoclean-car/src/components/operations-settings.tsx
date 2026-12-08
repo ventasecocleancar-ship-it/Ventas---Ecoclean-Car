@@ -126,9 +126,9 @@ export function ServiceTimesCard() {
 }
 
 const serviceTimeSizes = [
-  { key: 'estimatedMinutesSmall' as const, label: 'Pequeño' },
-  { key: 'estimatedMinutesMedium' as const, label: 'Mediano' },
-  { key: 'estimatedMinutesLarge' as const, label: 'Grande' },
+  { key: 'estimatedMinutesSmall' as const, label: 'Pequeño / Citycar' },
+  { key: 'estimatedMinutesMedium' as const, label: 'Mediano / Sedán' },
+  { key: 'estimatedMinutesLarge' as const, label: 'Grande / SUV' },
 ];
 
 export function ServiceTimeRow({ service, compact = false }: { service: Service; compact?: boolean }) {

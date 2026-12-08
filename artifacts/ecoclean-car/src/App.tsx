@@ -117,7 +117,7 @@ const money = (value = 0) => new Intl.NumberFormat('es-CL', { style: 'currency',
 const servicePrice = (service: Service, size: typeof VehicleSize[keyof typeof VehicleSize]) => size === VehicleSize.PEQUENO ? service.priceSmall : size === VehicleSize.GRANDE ? service.priceLarge : service.priceMedium;
 const serviceEstimate = (service: Service, size: typeof VehicleSize[keyof typeof VehicleSize]) => size === VehicleSize.PEQUENO ? service.estimatedMinutesSmall : size === VehicleSize.GRANDE ? service.estimatedMinutesLarge : service.estimatedMinutesMedium;
 const serviceCategoryLabel = (category: string) => category === ServiceCategory.LAVADO ? 'Lavados' : category === ServiceCategory.ADICIONAL ? 'Adicionales' : category === ServiceCategory.ESPECIALIZADO ? 'Especializados' : 'Otros servicios';
-const vehicleSizeLabel = (size: string) => size === VehicleSize.PEQUENO ? 'Pequeño' : size === VehicleSize.GRANDE ? 'Grande' : 'Mediano';
+const vehicleSizeLabel = (size: string) => size === VehicleSize.PEQUENO ? 'Pequeño / Citycar' : size === VehicleSize.GRANDE ? 'Grande / SUV' : 'Mediano / Sedán';
 const shortDate = (value: string) => new Intl.DateTimeFormat('es-CL', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 const todayLabel = new Intl.DateTimeFormat('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
@@ -597,9 +597,9 @@ function NewOrderPage() {
             <legend className="mb-2 text-xs font-bold text-[#355d50]">Tamaño del vehículo</legend>
             <div className="grid grid-cols-3 gap-2">
               {[
-                { value: VehicleSize.PEQUENO, label: 'Pequeño' },
-                { value: VehicleSize.MEDIANO, label: 'Mediano' },
-                { value: VehicleSize.GRANDE, label: 'Grande' },
+                { value: VehicleSize.PEQUENO, label: 'Pequeño / Citycar' },
+                { value: VehicleSize.MEDIANO, label: 'Mediano / Sedán' },
+                { value: VehicleSize.GRANDE, label: 'Grande / SUV' },
               ].map(size => <label key={size.value} className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 py-2.5 text-xs font-semibold ${vehicleSize === size.value ? 'border-[#5a9a78] bg-[#eaf3ec] text-[#285c4d]' : 'border-[#e1e5dc] text-[#789087]'}`}><input type="radio" name="vehicle-size" data-testid={`radio-vehicle-size-${size.value.toLowerCase()}`} value={size.value} checked={vehicleSize === size.value} onChange={() => setVehicleSize(size.value)} className="accent-[#1e6b58]" />{size.label}</label>)}
             </div>
           </fieldset>
@@ -1059,18 +1059,18 @@ function ServicesPage() {
           <fieldset className="grid gap-3 sm:grid-cols-3 md:col-span-2">
             <legend className="mb-2 text-xs font-bold text-[#355d50]">Tiempo estándar para una persona (minutos)</legend>
             {[
-              { key: 'estimatedMinutesSmall' as const, label: 'Vehículo pequeño' },
-              { key: 'estimatedMinutesMedium' as const, label: 'Vehículo mediano' },
-              { key: 'estimatedMinutesLarge' as const, label: 'Vehículo grande' },
+              { key: 'estimatedMinutesSmall' as const, label: 'Pequeño / Citycar' },
+              { key: 'estimatedMinutesMedium' as const, label: 'Mediano / Sedán' },
+              { key: 'estimatedMinutesLarge' as const, label: 'Grande / SUV' },
             ].map(size => <div key={size.key}><Label htmlFor={`service-${size.key}`}>{size.label}</Label><Input id={`service-${size.key}`} data-testid={`input-service-${size.key}`} type="number" min="1" max="1440" step="1" value={form[size.key]} onChange={e => setForm({ ...form, [size.key]: e.target.value })} className="mt-2 bg-[#fbf8ef]" placeholder="Por configurar" /></div>)}
             <p className="text-[10px] text-[#789087] sm:col-span-3">Solo ADMIN puede modificarlos. Se aplican a órdenes nuevas según el tamaño del vehículo; las órdenes anteriores no cambian.</p>
           </fieldset>
           <fieldset className="grid gap-3 sm:grid-cols-3 md:col-span-2">
             <legend className="mb-2 text-xs font-bold text-[#355d50]">Precios por tamaño de vehículo</legend>
             {[
-              { key: 'priceSmall' as const, label: 'Pequeño' },
-              { key: 'priceMedium' as const, label: 'Mediano' },
-              { key: 'priceLarge' as const, label: 'Grande' },
+              { key: 'priceSmall' as const, label: 'Pequeño / Citycar' },
+              { key: 'priceMedium' as const, label: 'Mediano / Sedán' },
+              { key: 'priceLarge' as const, label: 'Grande / SUV' },
             ].map(size => <div key={size.key}><Label htmlFor={`service-${size.key}`}>{size.label}</Label><Input id={`service-${size.key}`} data-testid={`input-service-${size.key}`} type="number" min="0" step="1" value={form[size.key]} onChange={e => setForm({ ...form, [size.key]: e.target.value })} required autoFocus={editingId !== null && size.key === 'priceSmall'} className="mt-2 bg-[#fbf8ef]" placeholder="0" /></div>)}
           </fieldset>
           <div className="flex gap-3 md:col-span-2"><Button type="submit" data-testid="button-save-service" disabled={saving} className="h-10 rounded-xl bg-[#1e6b58] font-bold text-white">{saving ? 'Guardando…' : editingId !== null ? 'Guardar cambios' : 'Agregar servicio'}</Button><Button type="button" variant="outline" onClick={closeForm} className="h-10 rounded-xl border-[#ccd9d1] font-bold text-[#285c4d]">Cancelar</Button></div>
@@ -1090,11 +1090,11 @@ function ServicesPage() {
               <h3 data-testid={`text-service-name-${service.id}`} className="display-font mt-5 text-lg font-bold text-[#173a32]">{service.name}</h3>
               <p className="mt-2 min-h-10 text-xs leading-5 text-[#789087]">{service.description || 'Sin descripción.'}</p>
                <div data-testid={`text-service-estimate-${service.id}`} className="mt-3 grid grid-cols-3 gap-1">
-                 {[['Pequeño', service.estimatedMinutesSmall], ['Mediano', service.estimatedMinutesMedium], ['Grande', service.estimatedMinutesLarge]].map(([label, minutes]) => <div key={label} className="rounded-lg bg-[#f1f2eb] px-2 py-1.5"><p className="text-[9px] uppercase tracking-wide text-[#8aa097]">{label}</p><p className={`mt-0.5 text-[10px] font-bold ${minutes === null ? 'text-[#906d19]' : 'text-[#2d765e]'}`}>{minutes === null ? 'Por configurar' : `${minutes} min`}</p></div>)}
+                  {[[vehicleSizeLabel(VehicleSize.PEQUENO), service.estimatedMinutesSmall], [vehicleSizeLabel(VehicleSize.MEDIANO), service.estimatedMinutesMedium], [vehicleSizeLabel(VehicleSize.GRANDE), service.estimatedMinutesLarge]].map(([label, minutes]) => <div key={label} className="rounded-lg bg-[#f1f2eb] px-2 py-1.5"><p className="text-[9px] uppercase tracking-wide text-[#8aa097]">{label}</p><p className={`mt-0.5 text-[10px] font-bold ${minutes === null ? 'text-[#906d19]' : 'text-[#2d765e]'}`}>{minutes === null ? 'Por configurar' : `${minutes} min`}</p></div>)}
                </div>
               {canManageServices && <div className="mt-3" data-testid={`editor-service-time-${service.id}`}><ServiceTimeRow service={service} compact /></div>}
               <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#e7e8df] pt-4">
-                {[['Pequeño', service.priceSmall], ['Mediano', service.priceMedium], ['Grande', service.priceLarge]].map(([label, price]) => <div key={label} className="rounded-lg bg-[#f1f2eb] p-2"><p className="text-[9px] uppercase tracking-wide text-[#8aa097]">{label}</p><strong className="mt-1 block text-xs text-[#285c4d]">{money(Number(price))}</strong></div>)}
+                 {[[vehicleSizeLabel(VehicleSize.PEQUENO), service.priceSmall], [vehicleSizeLabel(VehicleSize.MEDIANO), service.priceMedium], [vehicleSizeLabel(VehicleSize.GRANDE), service.priceLarge]].map(([label, price]) => <div key={label} className="rounded-lg bg-[#f1f2eb] p-2"><p className="text-[9px] uppercase tracking-wide text-[#8aa097]">{label}</p><strong className="mt-1 block text-xs text-[#285c4d]">{money(Number(price))}</strong></div>)}
               </div>
               {canManageServices && <div className="mt-4 flex flex-wrap gap-2">
                  <Button type="button" data-testid={`button-edit-service-${service.id}`} title="Editar nombre, precios y tiempo" onClick={() => beginEdit(service)} variant="outline" className="h-9 rounded-lg border-[#ccd9d1] px-3 text-xs font-bold text-[#285c4d]"><Pencil size={13} /> Editar precios</Button>
