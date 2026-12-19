@@ -38,21 +38,9 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 const queryClient = new QueryClient();
-function AuthCacheBoundary({ children }: { children: ReactNode }) {
-  const auth = useAuth();
-  const [cacheOwner, setCacheOwner] = useState<string | null | undefined>(undefined);
-  const userId = auth.userId ?? null;
-  useEffect(() => {
-    if (!auth.isLoaded || cacheOwner === userId) return;
-    queryClient.clear();
-    setCacheOwner(userId);
-  }, [auth.isLoaded, cacheOwner, userId]);
-  // Mount account-specific queries only after the previous identity's cache is gone.
-  if (!auth.isLoaded || cacheOwner !== userId) return <div role="status" className="p-8 text-center text-[#285c4d]">Preparando acceso…</div>;
-  return <>{children}</>;
-}
-const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-const clerkPubKey = publishableKeyFromHost(window.location.hostname, import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
+const basePath = '';
+const clerkPubKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || '';
+
 const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
 const clerkAppearance = {
   theme: shadcn,
