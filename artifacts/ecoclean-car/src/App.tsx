@@ -1229,6 +1229,7 @@ function Router() {
 }
 
 export default function App() {
-  const routes = clerkPubKey ? <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{ signIn: { start: { title: 'Bienvenido de vuelta', subtitle: 'Accede al pulso de tu sucursal' } }, signUp: { start: { title: 'Crea tu acceso', subtitle: 'Empieza a operar con claridad' } } }}><AuthCacheBoundary><AccountNameProvider><Router /></AccountNameProvider></AuthCacheBoundary></ClerkProvider> : <Router />;
+  const routes = clerkPubKey ? <ClerkProvider publishableKey={clerkPubKey} proxyUrl={clerkProxyUrl} appearance={clerkAppearance} signInUrl={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} localization={{ signIn: { start: { title: 'Bienvenido de vuelta', subtitle: 'Accede al pulso de tu sucursal' } }, signUp: { start: { title: 'Crea tu acceso', subtitle: 'Empieza a operar con claridad' } } }}><AccountNameProvider><Router /></AccountNameProvider></ClerkProvider> : <Router />;
   return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath}>{routes}</WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>;
 }
+
